@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WebForge — редактор HTML</title>
+<style>
+:root{
+  --bg:#12141c; --panel:#1a1e2a; --panel2:#212636; --border:#2c3247;
+  --text:#e8eaf2; --muted:#8b93a8; --accent:#7c5cff; --accent2:#00d4b8;
+  --danger:#ff5c7a; --radius:10px;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 system-ui,'Segoe UI',Roboto,sans-serif;display:flex;flex-direction:column}
+button{font:inherit;cursor:pointer;border:none;border-radius:var(--radius);padding:8px 14px;background:var(--panel2);color:var(--text);transition:.15s}
+button:hover{background:#2b3149}
+button.primary{background:var(--accent);color:#fff}
+button.primary:hover{background:#8d70ff}
+button.ghost{background:transparent;border:1px solid var(--border)}
+header{display:flex;align-items:center;gap:12px;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--border);flex-wrap:wrap}
+.logo{font-weight:700;font-size:17px;letter-spacing:.5px}
+.logo em{color:var(--accent);font-style:normal}
+nav{display:flex;gap:6px;margin-left:8px}
+nav .tab{border-radius:20px;padding:6px 16px;background:transparent;color:var(--muted);border:1px solid transparent}
+nav .tab.active{background:var(--panel2);color:var(--text);border-color:var(--border)}
+.actions{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+main{flex:1;display:flex;overflow:hidden;min-height:0}
+.hidden{display:none!important}
+.pane{display:flex;flex-direction:column;min-width:120px;min-height:0}
+#editorPane{flex:0 0 50%}
+#previewPane{flex:1}
+.pane-title{padding:8px 12px;font-size:12px;color:var(--muted);background:var(--panel);border-bottom:1px solid var(--border);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#saveStatus{float:right;color:var(--accent2);font-size:11px}
+#editorWrap{position:relative;flex:1;display:flex;min-height:0;background:#161927}
+#lineNums{flex:0 0 44px;overflow:hidden;padding:12px 6px 12px 0;text-align:right;color:#4a5270;font:12px/1.55 'Consolas','Menlo',monospace;user-select:none;background:#141722}
+#editorStack{position:relative;flex:1;min-width:0}
+#highlight,#code{position:absolute;inset:0;margin:0;padding:12px 14px;font:13px/1.55 'Consolas','Menlo',monospace;white-space:pre-wrap;word-break:break-word;overflow:auto;border:none}
+#highlight{pointer-events:none;color:#c8cede}
+#code{background:transparent;color:transparent;caret-color:#fff;resize:none;outline:none;tab-size:2}
+#code::selection{background:rgba(124,92,255,.35)}
+.t{color:#ff79a8}.tag{color:#79c0ff}.s{color:#a5d6a7}.c{color:#5c6478;font-style:italic}.k{color:#c792ea}.p{color:#7fd1ff}.n{color:#f5a97f}
+#divider{flex:0 0 6px;cursor:col-resize;background:var(--panel);border-left:1px solid var(--border);border-right:1px solid var(--border)}
+#divider:hover{background:var(--accent)}
+#preview{flex:1;border:none;background:#fff;width:100%}
+.hints{position:absolute;left:10px;bottom:10px;z-index:30;background:var(--panel2);border:1px solid var(--border);border-radius:var(--radius);box-shadow:0 10px 30px rgba(0,0,0,.5);max-height:220px;overflow:auto;min-width:260px}
+.hints div{padding:6px 12px;cursor:pointer;font:12px 'Consolas',monospace}
+.hints div.sel,.hints div:hover{background:var(--accent);color:#fff}
+.hints .ctx{padding:4px 12px;font-size:10px;color:var(--muted);border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--panel2)}
+aside#aiPanel{position:fixed;right:16px;bottom:16px;top:64px;width:360px;max-width:calc(100vw - 32px);background:var(--panel);border:1px solid var(--border);border-radius:14px;display:flex;flex-direction:column;z-index:50;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.ai-head{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--border);font-weight:600}
+.ai-head button{padding:2px 10px;background:transparent;font-size:15px}
+.ai-note{padding:8px 14px;font-size:12px;color:var(--muted);border-bottom:1px solid var(--border)}
+#aiChat{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:10px}
+.msg{max-width:92%;padding:9px 12px;border-radius:12px;font-size:13px;white-space:pre-wrap}
+.msg.user{align-self:flex-end;background:var(--accent);color:#fff;border-bottom-right-radius:3px}
+.msg.bot{align-self:flex-start;background:var(--panel2);border:1px solid var(--border);border-bottom-left-radius:3px}
+.msg button{margin-top:8px;width:100%;background:var(--accent2);color:#08221d;font-weight:600}
+#aiForm{display:flex;gap:8px;padding:10px;border-top:1px solid var(--border)}
+#aiInput{flex:1;background:var(--panel2);border:1px solid var(--border);border-radius:var(--radius);color:var(--text);padding:9px 12px;outline:none}
+#aiInput:focus{border-color:var(--accent)}
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:14px;padding:22px;max-width:520px;width:92%;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+dialog h3{margin:0 0 10px}
+dialog p{color:var(--muted);font-size:13px}
+.pub-actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.pub-actions a.btn{display:inline-block;padding:8px 14px;border-radius:var(--radius);background:var(--panel2);color:var(--text);text-decoration:none;font-size:13px}
+.pub-actions a.btn:hover{background:#2b3149}
+.pub-steps{background:var(--panel2);border-radius:8px;padding:10px 12px;font-size:12px}
+.gallery-head{display:flex;gap:10px;padding:14px 18px;background:var(--panel);border-bottom:1px solid var(--border);flex-wrap:wrap}
+.gallery-head input{flex:1;min-width:200px;background:var(--panel2);border:1px solid var(--border);border-radius:var(--radius);color:var(--text);padding:9px 12px;outline:none}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px;padding:18px}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.card h4{margin:0;font-size:14px}
+.card .meta{font-size:11px;color:var(--muted)}
+.card .desc{font-size:12px;color:var(--muted);flex:1}
+.card .row{display:flex;gap:8px}
+.card .row button{flex:1;padding:6px 8px;font-size:12px}
+.card .badge{align-self:flex-start;font-size:10px;background:rgba(124,92,255,.18);color:#b9a5ff;padding:2px 8px;border-radius:10px}
+#galleryMsg{padding:40px 20px;text-align:center;color:var(--muted);font-size:13px;line-height:1.8}
+#galleryMsg code{background:var(--panel2);padding:2px 6px;border-radius:5px;font-size:12px}
+@media(max-width:760px){ #editorPane{flex:0 0 100%} #divider,#previewPane{display:none} }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">⚡ Web<em>Forge</em></div>
+  <nav>
+    <button class="tab active" id="tabEdit">Редактор</button>
+    <button class="tab" id="tabGallery">🌍 Проекты</button>
+  </nav>
+  <div class="actions">
+    <button id="btnNew">＋ Новый</button>
+    <button id="btnSave">💾 Сохранить файл</button>
+    <button id="btnPublish">🚀 Опубликовать</button>
+    <button id="btnAI">🤖 Ассистент</button>
+  </div>
+</header>
+
+<main id="mainEditor">
+  <div class="pane" id="editorPane">
+    <div class="pane-title">index.html — редактор <span id="saveStatus">автосохранение: вкл</span></div>
+    <div id="editorWrap">
+      <div id="lineNums"></div>
+      <div id="editorStack">
+        <pre id="highlight" aria-hidden="true"></pre>
+        <textarea id="code" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
+        <div id="hints" class="hints hidden"></div>
+      </div>
+    </div>
+  </div>
+  <div id="divider"></div>
+  <div class="pane" id="previewPane">
+    <div class="pane-title">Предпросмотр (обновляется автоматически)</div>
+    <iframe id="preview" sandbox="allow-scripts allow-modals allow-forms allow-popups"></iframe>
+  </div>
+</main>
+
+<main id="mainGallery" class="hidden">
+  <div class="gallery-head">
+    <input id="galSearch" placeholder="🔍 Поиск проектов…">
+    <button id="galRefresh">⟳ Обновить</button>
+  </div>
+  <div class="grid" id="galleryGrid"></div>
+  <div id="galleryMsg"></div>
+</main>
+
+<aside id="aiPanel" class="hidden">
+  <div class="ai-head"><span>🤖 ИИ-ассистент</span>
+    <span><button id="aiSettings" title="Настройки API">⚙</button><button id="aiClose">✕</button></span>
+  </div>
+  <div class="ai-note">Офлайн-режим: безлимитно и бесплатно. Можно подключить свой API — кнопка ⚙.</div>
+  <div id="aiChat">
+    <div class="msg bot">Привет! Опишите, какой проект нужен — я соберу его целиком.
+Например: «лендинг кофейни», «список дел», «калькулятор», «таймер», «галерея» или «игра».</div>
+  </div>
+  <form id="aiForm"><input id="aiInput" placeholder="Опишите проект…" autocomplete="off"><button class="primary">➤</button></form>
+</aside>
+
+<dialog id="pubDialog">
+  <h3>🚀 Публикация</h3>
+  <p>Ваша страница готова. Скопируйте код или откройте как отдельную страницу:</p>
+  <div class="pub-actions">
+    <button id="pubCopy">📋 Копировать код</button>
+    <button id="pubOpen">🌍 Открыть страницу</button>
+  </div>
+  <p>Постоянный бесплатный домен вместо временной ссылки: скачайте файл и перетащите его на Netlify Drop — получите адрес вида <b>имя.netlify.app</b>:</p>
+  <div class="pub-actions">
+    <a class="btn" href="https://app.netlify.com/drop" target="_blank" rel="noopener">📦 Постоянный домен — Netlify Drop</a>
+    <a class="btn" id="pubGallery" href="#">🗂 В галерею проекта</a>
+  </div>
+  <p class="pub-steps">Галерея на GitHub Pages: 1) скачайте файл кнопкой «В галерею»; 2) положите его в папку <code>projects/</code> вашего репозитория; 3) добавьте запись в <code>projects/index.json</code> — по образцу демо-проекта; 4) отправьте Pull Request. Карточка появится у всех пользователей.</p>
+  <div class="pub-actions"><button id="pubClose">Закрыть</button></div>
+</dialog>
+
+<script>
+'use strict';
+const $=s=>document.querySelector(s);
+const codeEl=$('#code'),hlEl=$('#highlight'),numsEl=$('#lineNums'),prev=$('#preview');
+
+/* ---------- подсветка ---------- */
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+const HL_RE=/(&lt;!--[\s\S]*?--&gt;)|("(?:[^"\n\\]|\\.)*"|'(?:[^'\n\\]|\\.)*')|(&lt;\/?)([\w-]+)|(&gt;)|(\b(?:function|const|let|var|if|else|for|while|return|class|new|import|export|true|false|null|undefined|async|await|switch|case|break|try|catch)\b)|(\b[a-z-]+(?=\s*:))|(\b\d+(?:\.\d+)?\b)/g;
+function highlight(src){
+  return esc(src).replace(HL_RE,(m,com,str,open,tag,close,kw,prop,num)=>{
+    if(com!==undefined)return '<span class="c">'+com+'</span>';
+    if(str!==undefined)return '<span class="s">'+str+'</span>';
+    if(open!==undefined)return '<span class="t">'+open+'</span><span class="tag">'+tag+'</span>';
+    if(close!==undefined)return '<span class="t">'+close+'</span>';
+    if(kw!==undefined)return '<span class="k">'+kw+'</span>';
+    if(prop!==undefined)return '<span class="p">'+prop+'</span>';
+    return '<span class="n">'+num+'</span>';
+  });
+}
+
+/* ---------- редактор ---------- */
+const DEFAULT='<!DOCTYPE html>\n<html lang="ru">\n<head>\n<meta charset="UTF-8">\n<title>Мой проект</title>\n<style>\n  body{font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;background:#f4f5fb;color:#22243a}\n  h1{font-size:42px;margin:0 0 8px}\n  p{color:#666}\n</style>\n</head>\n<body>\n  <div style="text-align:center">\n    <h1>Привет, WebForge! ⚡</h1>\n    <p>Начните писать код слева — справа всё появится.</p>\n  </div>\n</body>\n</html>';
+
+let saveTimer=null;
+function render(){
+  const v=codeEl.value;
+  hlEl.innerHTML=highlight(v)+'\n';
+  const n=v.split('\n').length;
+  if(numsEl.childElementCount!==n){
+    let s='';for(let i=1;i<=n;i++)s+='<span>'+i+'</span>';
+    numsEl.innerHTML=s;
+  }
+  $('#saveStatus').textContent='сохранение…';
+  clearTimeout(saveTimer);
+  saveTimer=setTimeout(()=>{try{localStorage.setItem('webforge_code',v)}catch(e){}$('#saveStatus').textContent='автосохранение: вкл';},400);
+  prev.srcdoc=v;
+}
+codeEl.addEventListener('input',render);
+codeEl.addEventListener('scroll',()=>{hlEl.scrollTop=codeEl.scrollTop;hlEl.scrollLeft=codeEl.scrollLeft;numsEl.scrollTop=codeEl.scrollTop;});
+
+function setCode(v){codeEl.value=v;render();}
+
+/* ---------- подсказки ---------- */
+const HINTS_HTML=['div','span','p','h1','h2','h3','h4','a','img','ul','ol','li','button','input','form','header','footer','section','article','nav','aside','main','table','tr','td','th','video','audio','canvas','svg','select','option','textarea','label','script','style','link','meta','br','hr','strong','em','blockquote'];
+const HINTS_CSS=['color','background','background-color','font-size','font-family','font-weight','margin','margin-top','margin-left','padding','border','border-radius','display','flex-direction','justify-content','align-items','grid-template-columns','gap','width','height','max-width','min-height','position','top','left','right','bottom','box-shadow','transition','transform','opacity','text-align','line-height','letter-spacing','cursor','z-index','overflow','white-space','animation','object-fit'];
+const HINTS_JS=['document.querySelector','document.getElementById','document.querySelectorAll','addEventListener','console.log','setTimeout','setInterval','clearInterval','localStorage.getItem','localStorage.setItem','JSON.parse','JSON.stringify','Math.random','Math.floor','Math.round','Array.from','forEach','map','filter','push','classList.add','classList.remove','classList.toggle','innerHTML','textContent','createElement','appendChild','remove','preventDefault','requestAnimationFrame','querySelector','closest','split','join','trim','toFixed','style.setProperty','getAttribute','setAttribute'];
+const PAIRED=new Set(['div','span','p','h1','h2','h3','h4','a','ul','ol','li','button','form','header','footer','section','article','nav','aside','main','table','thead','tbody','tr','td','th','video','audio','canvas','svg','select','option','textarea','label','script','style','strong','em','blockquote','title']);
+
+function contextAt(text,pos){
+  const before=text.slice(0,pos);
+  const lastStyleOpen=before.lastIndexOf('<style'),lastStyleClose=before.lastIndexOf('<\/style');
+  const lastScriptOpen=before.lastIndexOf('<script'),lastScriptClose=before.lastIndexOf('<\/script');
+  if(lastStyleOpen>-1&&lastStyleOpen>lastStyleClose)return 'css';
+  if(lastScriptOpen>-1&&lastScriptOpen>lastScriptClose)return 'js';
+  return 'html';
+}
+function currentWord(text,pos){
+  const m=/([A-Za-zА-Яа-яёЁ_<][\wА-Яа-яёЁ-]*)$/.exec(text.slice(0,pos));
+  return m?m[1]:'';
+}
+let hintItems=[],hintSel=0;
+const hintsEl=$('#hints');
+function showHints(){
+  const pos=codeEl.selectionStart,word=currentWord(codeEl.value,pos);
+  if(!word){hideHints();return;}
+  const hadLT=word[0]==='<';
+  const w=(hadLT?word.slice(1):word).toLowerCase();
+  if(!w){hideHints();return;}
+  const ctx=contextAt(codeEl.value,pos);
+  const list=(ctx==='css'?HINTS_CSS:ctx==='js'?HINTS_JS:HINTS_HTML).filter(h=>h.toLowerCase().startsWith(w)&&h.toLowerCase()!==w).slice(0,8);
+  if(!list.length){hideHints();return;}
+  hintItems=list.map(h=>({h,hadLT,ctx}));hintSel=0;
+  hintsEl.innerHTML='<div class="ctx">подсказки · '+(ctx==='css'?'CSS':ctx==='js'?'JS':'HTML')+' · Tab — вставить</div>'+
+    list.map((h,i)=>'<div class="'+(i===0?'sel':'')+'" data-i="'+i+'">'+h+'</div>').join('');
+  hintsEl.classList.remove('hidden');
+}
+function hideHints(){hintsEl.classList.add('hidden');hintItems=[];}
+function acceptHint(){
+  if(!hintItems.length)return;
+  const {h,hadLT,ctx}=hintItems[hintSel];
+  const pos=codeEl.selectionStart,word=currentWord(codeEl.value,pos);
+  const typed=hadLT?word.slice(1):word;
+  let ins=h.slice(typed.length);
+  if(hadLT){ins+='>';if(PAIRED.has(h))ins+='</'+h+'>';}
+  codeEl.setRangeText(ins,pos,pos,'end');
+  if(!hadLT&&ctx!=='html')codeEl.setRangeText(' ',codeEl.selectionStart,codeEl.selectionStart,'end');
+  hideHints();render();codeEl.focus();
+}
+hintsEl.addEventListener('mousedown',e=>{
+  const d=e.target.closest('[data-i]');if(!d)return;e.preventDefault();
+  hintSel=+d.dataset.i;acceptHint();
+});
+codeEl.addEventListener('input',showHints);
+codeEl.addEventListener('keydown',e=>{
+  if(hintItems.length){
+    if(e.key==='ArrowDown'){e.preventDefault();hintSel=(hintSel+1)%hintItems.length;paintSel();}
+    else if(e.key==='ArrowUp'){e.preventDefault();hintSel=(hintSel-1+hintItems.length)%hintItems.length;paintSel();}
+    else if(e.key==='Enter'||e.key==='Tab'){e.preventDefault();acceptHint();}
+    else if(e.key==='Escape'){hideHints();}
+    return;
+  }
+  if(e.key==='Tab'){e.preventDefault();codeEl.setRangeText('  ',codeEl.selectionStart,codeEl.selectionEnd,'end');}
+});
+function paintSel(){[...hintsEl.querySelectorAll('[data-i]')].forEach((d,i)=>d.classList.toggle('sel',i===hintSel));}
+codeEl.addEventListener('blur',()=>setTimeout(hideHints,150));
+
+/* ---------- разделитель ---------- */
+(function(){
+  const div=$('#divider'),ep=$('#editorPane');let drag=false;
+  div.addEventListener('mousedown',()=>{drag=true;document.body.style.cursor='col-resize';});
+  document.addEventListener('mouseup',()=>{drag=false;document.body.style.cursor='';});
+  document.addEventListener('mousemove',e=>{
+    if(!drag)return;
+    const r=$('main').getBoundingClientRect();
+    const p=Math.min(85,Math.max(15,(e.clientX-r.left)/r.width*100));
+    ep.style.flex='0 0 '+p+'%';
+  });
+})();
+
+/* ---------- сохранение / новый ---------- */
+function download(name,text){
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([text],{type:'text/html'}));
+  a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+}
+function slugFrom(doc){
+  const m=/<title>([^<]*)<\/title>/i.exec(doc);
+  let s=(m?m[1]:'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
+  return s||'my-site';
+}
+$('#btnSave').onclick=()=>download(slugFrom(codeEl.value)+'.html',codeEl.value);
+$('#btnNew').onclick=()=>{if(confirm('Создать новый проект? Текущий код будет заменён (файл можно заранее сохранить).'))setCode(DEFAULT);};
+
+/* ---------- публикация ---------- */
+const pubDialog=$('#pubDialog');let pubURL=null;
+$('#btnPublish').onclick=()=>{
+  pubURL=URL.createObjectURL(new Blob([codeEl.value],{type:'text/html'}));
+  pubDialog.showModal();
+};
+$('#pubClose').onclick=()=>pubDialog.close();
+$('#pubOpen').onclick=()=>window.open(pubURL,'_blank');
+$('#pubCopy').onclick=async()=>{
+  try{await navigator.clipboard.writeText(codeEl.value);}
+  catch(e){const t=document.createElement('textarea');t.value=codeEl.value;document.body.appendChild(t);t.select();document.execCommand('copy');t.remove();}
+  $('#pubCopy').textContent='✅ Скопировано';
+  setTimeout(()=>$('#pubCopy').textContent='📋 Копировать код',1500);
+};
+$('#pubGallery').onclick=e=>{e.preventDefault();download(slugFrom(codeEl.value)+'.html',codeEl.value);pubDialog.close();switchTab('editor');};
+
+/* ---------- вкладки ---------- */
+function switchTab(tab){
+  $('#mainEditor').classList.toggle('hidden',tab!=='editor');
+  $('#previewPane').classList.toggle('hidden',tab!=='editor');
+  $('#divider').classList.toggle('hidden',tab!=='editor');
+  $('#mainGallery').classList.toggle('hidden',tab!=='gallery');
+  $('#tabEdit').classList.toggle('active',tab==='editor');
+  $('#tabGallery').classList.toggle('active',tab==='gallery');
+  if(tab==='gallery')loadGallery();
+}
+$('#tabEdit').onclick=()=>switchTab('editor');
+$('#tabGallery').onclick=()=>switchTab('gallery');
+
+/* ---------- ИИ-ассистент ---------- */
+const aiPanel=$('#aiPanel'),aiChat=$('#aiChat');
+$('#btnAI').onclick=()=>aiPanel.classList.toggle('hidden');
+$('#aiClose').onclick=()=>aiPanel.classList.add('hidden');
+function addMsg(cls,text,btnLabel,tpl){
+  const d=document.createElement('div');d.className='msg '+cls;d.textContent=text;
+  if(tpl){const b=document.createElement('button');b.textContent=btnLabel||'✨ Вставить в редактор';
+    b.onclick=()=>{setCode(tpl);aiPanel.classList.add('hidden');switchTab('editor');};d.appendChild(document.createElement('br'));d.appendChild(b);}
+  aiChat.appendChild(d);aiChat.scrollTop=aiChat.scrollHeight;
+}
+let aiCfg=null;
+$('#aiSettings').onclick=()=>{
+  const base=prompt('Адрес API (OpenAI-совместимый), например https://api.openai.com/v1:',aiCfg?aiCfg.base:'');
+  if(base===null)return;
+  const key=prompt('API-ключ:',aiCfg?aiCfg.key:'');
+  if(key===null)return;
+  if(!base||!key){aiCfg=null;addMsg('bot','⚙ Возвращаюсь в офлайн-режим — он работает безлимитно и бесплатно.');return;}
+  aiCfg={base:base.replace(/\/+$/,''),key};
+  addMsg('bot','⚙ API подключён. Теперь я пишу код свободно под любой ваш запрос.');
+};
+const TPL={};
+TPL.landing='<!DOCTYPE html>\n<html lang="ru">\n<head>\n<meta charset="UTF-8">\n<meta name="viewport" content="width=device-width, initial-scale=1.0">\n<title>Кофейня «Пурга»</title>\n<style>\n  body{margin:0;font-family:Georgia,serif;background:#1a1410;color:#f5ede2}\n  header{display:flex;justify-content:space-between;align-items:center;padding:18px 6vw;background:#120d09;position:sticky;top:0}\n  .logo{font-size:22px;font-weight:bold;letter-spacing:1px}\n  nav a{color:#c9b394;text-decoration:none;margin-left:22px}\n  nav a:hover{color:#f5ede2}\n  .hero{text-align:center;padding:110px 6vw;background:linear-gradient(rgba(20,12,6,.55),rgba(20,12,6,.55)),url(https://picsum.photos/seed/coffee/1600/700) center/cover}\n  .hero h1{font-size:52px;margin:0 0 14px}\n  .hero p{font-size:19px;color:#e6d6bd}\n  .btn{display:inline-block;margin-top:26px;padding:14px 34px;background:#c98a4b;color:#1a1410;border-radius:30px;text-decoration:none;font-weight:bold}\n  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:22px;padding:60px 6vw}\n  .card{background:#241a12;border-radius:14px;padding:26px;text-align:center}\n  .card h3{color:#c98a4b}\n  footer{text-align:center;padding:30px;color:#8a7a64;border-top:1px solid #2e2318}\n</style>\n</head>\n<body>\n<header>\n  <div class="logo">☕ Пурга</div>\n  <nav><a href="#menu">Меню</a><a href="#about">О нас</a><a href="#contacts">Контакты</a></nav>\n</header>\n<section class="hero">\n  <h1>Кофейня «Пурга»</h1>\n  <p>Самый горячий кофе в самом снежном городе</p>\n  <a class="btn" href="#menu">Посмотреть меню</a>\n</section>\n<section class="cards" id="menu">\n  <div class="card"><h3>Эспрессо</h3><p>Плотный, с плотной пенкой. 150 ₽</p></div>\n  <div class="card"><h3>Капучино</h3><p>Нежный, на фермерском молоке. 220 ₽</p></div>\n  <div class="card"><h3>Какао с зефиром</h3><p>Для тех, кто за уют. 190 ₽</p></div>\n</section>\n<footer id="contacts">© 2026 Кофейня «Пурга» · ул. Метелистая, 7</footer>\n</body>\n</html>';
+TPL.todo='<!DOCTYPE html>\n<html lang="ru">\n<head>\n<meta charset="UTF-8">\n<title>Список дел</title>\n<style>\n  body{font-family:system-ui,sans-serif;background:#eef1f7;margin:0;display:flex;justify-content:center;padding:40px 16px}\n  .app{background:#fff;border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.08);padding:24px;width:420px;max-width:100%}\n  h1{margin:0 0 16px;font-size:22px}\n  form{display:flex;gap:8px}\n  input{flex:1;padding:10px;border:1px solid #dde;border-radius:8px;outline:none}\n  button{background:#4f6df5;color:#fff;border:none;border-radius:8px;padding:0 16px;cursor:pointer}\n  ul{list-style:none;padding:0;margin:18px 0 0}\n  li{display:flex;align-items:center;gap:10px;padding:10px;border-bottom:1px solid #eef}\n  li.done span{text-decoration:line-through;color:#999}\n  li span{flex:1;cursor:pointer}\n  .del{background:none;color:#e0556a;font-size:16px;padding:0 4px}\n</style>\n</head>\n<body>\n<div class="app">\n  <h1>✅ Мои дела</h1>\n  <form id="f"><input id="t" placeholder="Новое дело…" required><button>Добавить</button></form>\n  <ul id="list"></ul>\n</div>\n<script>\n  var KEY="webforge_todo";\n  var items=JSON.parse(localStorage.getItem(KEY)||"[]");\n  function save(){localStorage.setItem(KEY,JSON.stringify(items));}\n  function draw(){\n    var ul=document.getElementById("list");ul.innerHTML="";\n    items.forEach(function(it,i){\n      var li=document.createElement("li");\n      if(it.done)li.className="done";\n      var cb=document.createElement("input");cb.type="checkbox";cb.checked=it.done;\n      cb.onchange=function(){items[i].done=cb.checked;save();draw();};\n      var sp=document.createElement("span");sp.textContent=it.text;\n      var del=document.createElement("button");del.className="del";del.textContent="✕";\n      del.onclick=function(){items.splice(i,1);save();draw();};\n      li.appendChild(cb);li.appendChild(sp);li.appendChild(del);ul.appendChild(li);\n    });\n  }\n  document.getElementById("f").onsubmit=function(e){\n    e.preventDefault();\n    var t=document.getElementById("t");\n    items.push({text:t.value,done:false});t.value="";save();draw();\n  };\n  draw();\n<\/script>\n</body>\n</html>';
+TPL.calc='<!DOCTYPE html>\n<html lang="ru">\n<head>\n<meta charset="UTF-8">\n<title>Калькулятор</title>\n<style>\n  body{font-family:system-ui,sans-serif;background:#20232e;margin:0;min-height:100vh;display:grid;place-items:center}\n  .calc{background:#2b3040;border-radius:18px;padding:18px;box-shadow:0 16px 40px rgba(0,0,0,.4)}\n  #out{background:#1a1d26;color:#7ef7c8;border-radius:10px;padding:16px;text-align:right;font-size:26px;margin-bottom:12px;min-height:32px;font-family:monospace}\n  .keys{display:grid;grid-template-columns:repeat(4,64px);gap:8px}\n  button{height:52px;border:none;border-radius:10px;font-size:19px;background:#3a4054;color:#fff;cursor:pointer}\n  button:hover{background:#474e66}\n  .op{background:#5c5cff}.eq{background:#00c896}\n  .clr{background:#e0556a}\n</style>\n</head>\n<body>\n<div class="calc">\n  <div id="out">0</div>\n  <div class="keys">\n    <button class="clr">C</button><button class="op">(</button><button class="op">)</button><button class="op">/</button>\n    <button>7</button><button>8</button><button>9</button><button class="op">*</button>\n    <button>4</button><button>5</button><button>6</button><button class="op">-</button>\n    <button>1</button><button>2</button><button>3</button><button class="op">+</button>\n    <button>0</button><button>.</button><button class="eq" style="grid-column:span 2">=</button>\n  </div>\n</div>\n<script>\n  var out=document.getElementById("out"),expr="";\n  function draw(){out.textContent=expr||"0";}\n  function press(k){\n    if(k==="C"){expr="";}\n    else if(k==="="){\n      if(/^[0-9+\\-*/(). ]+$/.test(expr)&&expr){\n        try{var r=Function("return ("+expr+")")();expr=String(Math.round(r*1e10)/1e10);}catch(e){expr="Ошибка";}\n      }\n    } else if(expr==="Ошибка"){expr=k;} else {expr+=k;}\n    draw();\n  }\n  Array.prototype.forEach.call(document.querySelectorAll(".keys button"),function(b){\n    b.onclick=function(){press(b.textContent);};\n  });\n  draw();\n<\/script>\n</body>\n</html>';
+TPL.timer='<!DOCTYPE html>\n<html lang="ru">\n<head>\n<meta charset="UTF-8">\n<title>Таймер</title>\n<style>\n  body{font-family:system-ui,sans-serif;background:#101823;color:#fff;margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px}\n  #clock{font-size:78px;font-weight:200;letter-spacing:3px;font-family:monospace}\n  .row{display:flex;gap:12px}\n  button{padding:12px 26px;border:none;border-radius:26px;font-size:15px;cursor:pointer;background:#2a3850;color:#fff}\n  button.primary{background:#00c896;color:#06251c;font-weight:700}\n  .modes{display:flex;gap:8px}\n  .modes button{padding:8px 16px;border-radius:16px;font-size:13px;opacity:.6}\n  .modes button.act{opacity:1;background:#00c896;color:#06251c;font-weight:700}\n</style>\n</head>\n<body>\n<div class="modes"><button class="act" data-m="1500">Работа 25 мин</button><button data-m="300">Отдых 5 мин</button></div>\n<div id="clock">25:00</div>\n<div class="row"><button class="primary" id="start">▶ Старт</button><button id="reset">⟲ Сброс</button></div>\n<script>\n  var total=1500,left=1500,run=false,tick=null;\n  var clock=document.getElementById("clock"),startBtn=document.getElementById("start");\n  function draw(){\n    var m=Math.floor(left/60),s=left%60;\n    clock.textContent=(m<10?"0":"")+m+":"+(s<10?"0":"")+s;\n    document.title=(run?clock.textContent+" — ":"")+"Таймер";\n  }\n  function stop(){run=false;clearInterval(tick);startBtn.textContent="▶ Старт";}\n  startBtn.onclick=function(){\n    if(run){stop();return;}\n    run=true;startBtn.textContent="⏸ Пауза";\n    tick=setInterval(function(){\n      left--;draw();\n      if(left<=0){stop();left=total;alert("Время вышло! ⏰");}\n    },1000);\n  };\n  document.getElementById("reset").onclick=function(){stop();left=total;draw();};\n  Array.prototype.forEach.call(document.querySelectorAll(".modes button"),function(b){\n    b.onclick=function(){\n      Array.prototype.forEach.call(document.querySelectorAll(".modes button"),function(x){x.classList.remove("act");});\n      b.classList.add("act");stop();total=+b.dataset.m;left=total;draw();\n    };\n  });\n  draw();\n<\/script>\n</body>\n</html>';
+TPL.gallery='<!DOCTYPE html>\n<html lang="ru">\n<head>\n<meta charset="UTF-8">\n<title>Галерея</title>\n<style>\n  body{font-family:system-ui,sans-serif;margin:0;background:#14161d;color:#eee}\n  h1{text-align:center;padding:26px 0 6px;font-size:26px}\n  p.sub{text-align:center;color:#8a90a5;margin:0 0 24px}\n  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;padding:0 4vw 40px}\n  img{width:100%;height:190px;object-fit:cover;border-radius:12px;cursor:pointer;transition:.2s}\n  img:hover{transform:scale(1.03)}\n  #lb{position:fixed;inset:0;background:rgba(0,0,0,.9);display:none;place-items:center;cursor:zoom-out}\n  #lb img{max-width:92vw;max-height:92vh;height:auto;border-radius:8px}\n</style>\n</head>\n<body>\n<h1>🖼 Моя галерея</h1>\n<p class="sub">Нажмите на фото, чтобы увеличить</p>\n<div class="grid" id="g"></div>\n<div id="lb"><img id="big" alt=""></div>\n<script>\n  var g=document.getElementById("g"),lb=document.getElementById("lb"),big=document.getElementById("big");\n  for(var i=1;i<=8;i++){\n    var im=document.createElement("img");\n    im.src="https://picsum.photos/seed/forge"+i+"/440/320";im.alt="Фото "+i;\n    im.onclick=(function(src){return function(){big.src=src;lb.style.display="grid";};})("https://picsum.photos/seed/forge"+i+"/1200/900");\n    g.appendChild(im);\n  }\n  lb.onclick=function(){lb.style.display="none";};\n<\/script>\n</body>\n</html>';
+TPL.game='<!DOCTYPE html>\n<html lang="ru">\n<head>\n<meta charset="UTF-8">\n<title>Угадай число</title>\n<style>\n  body{font-family:system-ui,sans-serif;background:#1d1f2e;color:#fff;margin:0;min-height:100vh;display:grid;place-items:center}\n  .box{text-align:center;background:#2a2d44;padding:36px 44px;border-radius:18px;box-shadow:0 16px 40px rgba(0,0,0,.4)}\n  h1{font-size:24px;margin:0 0 6px}\n  #msg{min-height:24px;color:#8de8c5;margin:14px 0}\n  input{width:110px;padding:10px;font-size:18px;text-align:center;border:none;border-radius:9px;outline:none;background:#1d1f2e;color:#fff}\n  button{padding:11px 22px;border:none;border-radius:9px;background:#7c5cff;color:#fff;font-size:15px;cursor:pointer;margin-left:8px}\n  #tries{color:#8a90a5;font-size:13px}\n</style>\n</head>\n<body>\n<div class="box">\n  <h1>🎯 Угадай число</h1>\n  <p id="tries">от 1 до 100</p>\n  <div><input id="inp" type="number" min="1" max="100"><button id="go">Проверить</button></div>\n  <div id="msg">Введите число и нажмите «Проверить»</div>\n  <button id="again" style="background:#3a3d55">⟲ Заново</button>\n</div>\n<script>\n  var secret,attempts;\n  function reset(){secret=Math.floor(Math.random()*100)+1;attempts=0;msg.textContent="Введите число и нажмите «Проверить»";msg.style.color="#8de8c5";}\n  var msg=document.getElementById("msg"),inp=document.getElementById("inp");\n  function check(){\n    var v=+inp.value;\n    if(!v||v<1||v>100){msg.textContent="Число должно быть от 1 до 100";msg.style.color="#ffb08a";return;}\n    attempts++;\n    if(v===secret){msg.textContent="🎉 Верно! Это "+secret+". Попыток: "+attempts;msg.style.color="#8de8c5";}\n    else if(v<secret){msg.textContent="Больше ⬆ (попыток: "+attempts+")";msg.style.color="#ffd58a";}\n    else{msg.textContent="Меньше ⬇ (попыток: "+attempts+")";msg.style.color="#ffd58a";}\n    inp.select();\n  }\n  document.getElementById("go").onclick=check;\n  inp.onkeydown=function(e){if(e.key==="Enter")check();};\n  document.getElementById("again").onclick=reset;\n  reset();\n<\/script>\n</body>\n</html>';
+
+const INTENTS=[
+  {k:['лендинг','landing','сайт','кофе','кафе','визитк'],tpl:TPL.landing,name:'Лендинг кофейни'},
+  {k:['список','дел','todo','таск','задач'],tpl:TPL.todo,name:'Список дел'},
+  {k:['калькулятор','calc','счет','посчитать'],tpl:TPL.calc,name:'Калькулятор'},
+  {k:['таймер','помидор','pomodoro','секундомер','обратн'],tpl:TPL.timer,name:'Таймер'},
+  {k:['галере','фото','картин','изображ'],tpl:TPL.gallery,name:'Галерея'},
+  {k:['игр','game','угадай'],tpl:TPL.game,name:'Игра «Угадай число»'}
+];
+$('#aiForm').onsubmit=async e=>{
+  e.preventDefault();
+  const q=$('#aiInput').value.trim();if(!q)return;
+  $('#aiInput').value='';
+  addMsg('user',q);
+  if(aiCfg){
+    addMsg('bot','⏳ Думаю…');
+    try{
+      const r=await fetch(aiCfg.base+'/chat/completions',{
+        method:'POST',
+        headers:{'Content-Type':'application/json','Authorization':'Bearer '+aiCfg.key},
+        body:JSON.stringify({model:'gpt-4o-mini',messages:[
+          {role:'system',content:'Ты генератор веб-страниц. Отвечай ТОЛЬКО полным HTML-документом (doctype, head, style, script) без пояснений, на русском языке, готовым к запуску.'},
+          {role:'user',content:q}]})
+      });
+      const j=await r.json();
+      let code=j.choices&&j.choices[0]&&j.choices[0].message?j.choices[0].message.content:'';
+      code=code.replace(/```[a-z]*\n?/g,'').trim();
+      if(!code)throw 0;
+      addMsg('bot','Готово! Проверьте код перед вставкой — я мог ошибиться в деталях.','✨ Вставить в редактор',code);
+    }catch(err){
+      addMsg('bot','⚠ Не получилось связаться с API. Проверьте адрес и ключ (⚙), или воспользуйтесь офлайн-режимом — напишите, например, «лендинг».');
+    }
+    return;
+  }
+  const ql=q.toLowerCase();
+  for(const it of INTENTS){
+    if(it.k.some(k=>ql.includes(k))){
+      addMsg('bot','Собираю «'+it.name+'» — целиком, со стилями и логикой. Нажмите кнопку, и проект окажется в редакторе, а дальше правьте как хотите.','✨ Вставить в редактор',it.tpl);
+      return;
+    }
+  }
+  addMsg('bot','В офлайн-режиме я умею целиком собирать: «лендинг», «список дел», «калькулятор», «таймер», «галерею» и «игру». Назовите одно из этих слов — или подключите свой API кнопкой ⚙ для свободного творчества.');
+};
+
+/* ---------- галерея проектов ---------- */
+const REPO=''; // для кастомного домена впишите 'user/repo'
+let galleryCache=[];
+const BUILTIN=[{file:null,title:'Демо: Кофейня «Пурга»',author:'WebForge',desc:'Одностраничный лендинг: герой-блок, карточки меню, адаптив. Образец для index.json.',date:'встроен',builtIn:true,code:TPL.landing}];
+function detectRepo(){
+  if(REPO)return REPO;
+  if(location.hostname.endsWith('github.io')){
+    const parts=location.pathname.split('/').filter(Boolean);
+    if(parts.length)return location.hostname.split('.')[0]+'/'+parts[0];
+  }
+  return null;
+}
+function msg(html){$('#galleryMsg').innerHTML=html;$('#galleryMsg').classList.remove('hidden');}
+function clearMsg(){$('#galleryMsg').classList.add('hidden');}
+function card(item,openUrl){
+  const d=document.createElement('div');d.className='card';
+  d.innerHTML='<h4></h4><div class="meta"></div><div class="desc"></div><div class="row"><button class="primary open">▶ Открыть</button><button class="code">✏️ Код</button></div>';
+  d.querySelector('h4').textContent=item.title||item.file||'Без названия';
+  d.querySelector('.meta').textContent=(item.author?item.author+' · ':'')+(item.date||'');
+  d.querySelector('.desc').textContent=item.desc||'';
+  if(item.builtIn)d.insertAdjacentHTML('afterbegin','<span class="badge">демо</span>');
+  d.querySelector('.open').onclick=()=>{
+    if(openUrl)window.open(openUrl,'_blank');
+    else if(item.code)window.open(URL.createObjectURL(new Blob([item.code],{type:'text/html'})),'_blank');
+  };
+  d.querySelector('.code').onclick=async()=>{
+    let c=item.code||null;
+    if(!c&&openUrl){try{c=await(await fetch(openUrl)).text();}catch(e){}}
+    if(c){setCode(c);switchTab('editor');}
+  };
+  return d;
+}
+function renderGallery(items){
+  const grid=$('#galleryGrid');grid.innerHTML='';
+  const q=$('#galSearch').value.trim().toLowerCase();
+  const list=items.filter(it=>!q||((it.title||'')+(it.desc||'')+(it.author||'')).toLowerCase().includes(q));
+  clearMsg();
+  if(!list.length){msg('Ничего не найдено по запросу.');return;}
+  list.forEach(it=>{
+    const url=it.builtIn?null:(it.file?'projects/'+it.file:it.url);
+    grid.appendChild(card(it,url));
+  });
+}
+async function loadGallery(){
+  if(location.protocol==='file:'){
+    $('#galleryGrid').innerHTML='';
+    BUILTIN.forEach(it=>$('#galleryGrid').appendChild(card(it,null)));
+    msg('Сейчас открыто как локальный файл — браузер не даёт читать папки с диска.<br>Выложите WebForge на GitHub Pages, и здесь появятся проекты всех пользователей:<br>каждый кладёт файл в папку <code>projects/</code> и добавляет строку в <code>projects/index.json</code>.<br>Пока показываю встроенное демо 👇');
+    return;
+  }
+  let items=null;
+  try{
+    const r=await fetch('projects/index.json',{cache:'no-store'});
+    if(r.ok){items=await r.json();if(!Array.isArray(items))items=null;}
+  }catch(e){}
+  if(!items){
+    const repo=detectRepo();
+    if(repo){
+      try{
+        const r=await fetch('https://api.github.com/repos/'+repo+'/contents/projects');
+        if(r.ok){
+          const files=await r.json();
+          const htmls=files.filter(f=>f.name.endsWith('.html')).slice(0,30);
+          items=[];
+          for(const f of htmls){
+            let title=f.name,desc='',author='';
+            try{const t=await(await fetch(f.download_url)).text();
+              const m=/<title>([^<]*)<\/title>/i.exec(t);
+              if(m)title=m[1];
+              const md=/<meta name="description" content="([^"]*)"/i.exec(t);
+              if(md)desc=md[1];
+              const ma=/<meta name="author" content="([^"]*)"/i.exec(t);
+              if(ma)author=ma[1];
+            }catch(e){}
+            items.push({file:f.name,title,desc,author,url:f.download_url,date:''});
+          }
+        }
+      }catch(e){}
+    }
+  }
+  if(items&&items.length){
+    galleryCache=items;
+    BUILTIN.forEach(b=>{if(!items.some(i=>i.title===b.title))items.unshift(b);});
+    renderGallery(items);
+  }else{
+    $('#galleryGrid').innerHTML='';
+    BUILTIN.forEach(it=>$('#galleryGrid').appendChild(card(it,null)));
+    msg('Проекты пользователей появятся здесь после того, как в репозитории появится папка <code>projects/</code> с файлами и <code>index.json</code> (или выставится Pages).<br>Пока — встроенное демо 👇');
+  }
+}
+$('#galRefresh').onclick=loadGallery;
+$('#galSearch').oninput=()=>{if(galleryCache.length)renderGallery(galleryCache);else if($('#galleryGrid').childElementCount)loadGallery();};
+
+/* ---------- старт ---------- */
+let saved=null;
+try{saved=localStorage.getItem('webforge_code');}catch(e){}
+setCode(saved||DEFAULT);
+window.addEventListener('resize',render);
+</script>
+</body>
+</html>
