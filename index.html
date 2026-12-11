@@ -1,490 +1,867 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>WebForge — редактор HTML</title>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <style>
-:root{
-  --bg:#12141c; --panel:#1a1e2a; --panel2:#212636; --border:#2c3247;
-  --text:#e8eaf2; --muted:#8b93a8; --accent:#7c5cff; --accent2:#00d4b8;
-  --danger:#ff5c7a; --radius:10px;
-}
-*{box-sizing:border-box}
+*{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 system-ui,'Segoe UI',Roboto,sans-serif;display:flex;flex-direction:column}
-button{font:inherit;cursor:pointer;border:none;border-radius:var(--radius);padding:8px 14px;background:var(--panel2);color:var(--text);transition:.15s}
-button:hover{background:#2b3149}
-button.primary{background:var(--accent);color:#fff}
-button.primary:hover{background:#8d70ff}
-button.ghost{background:transparent;border:1px solid var(--border)}
-header{display:flex;align-items:center;gap:12px;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--border);flex-wrap:wrap}
-.logo{font-weight:700;font-size:17px;letter-spacing:.5px}
-.logo em{color:var(--accent);font-style:normal}
-nav{display:flex;gap:6px;margin-left:8px}
-nav .tab{border-radius:20px;padding:6px 16px;background:transparent;color:var(--muted);border:1px solid transparent}
-nav .tab.active{background:var(--panel2);color:var(--text);border-color:var(--border)}
-.actions{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
-main{flex:1;display:flex;overflow:hidden;min-height:0}
-.hidden{display:none!important}
-.pane{display:flex;flex-direction:column;min-width:120px;min-height:0}
-#editorPane{flex:0 0 50%}
-#previewPane{flex:1}
-.pane-title{padding:8px 12px;font-size:12px;color:var(--muted);background:var(--panel);border-bottom:1px solid var(--border);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#saveStatus{float:right;color:var(--accent2);font-size:11px}
-#editorWrap{position:relative;flex:1;display:flex;min-height:0;background:#161927}
-#lineNums{flex:0 0 44px;overflow:hidden;padding:12px 6px 12px 0;text-align:right;color:#4a5270;font:12px/1.55 'Consolas','Menlo',monospace;user-select:none;background:#141722}
-#editorStack{position:relative;flex:1;min-width:0}
-#highlight,#code{position:absolute;inset:0;margin:0;padding:12px 14px;font:13px/1.55 'Consolas','Menlo',monospace;white-space:pre-wrap;word-break:break-word;overflow:auto;border:none}
-#highlight{pointer-events:none;color:#c8cede}
-#code{background:transparent;color:transparent;caret-color:#fff;resize:none;outline:none;tab-size:2}
-#code::selection{background:rgba(124,92,255,.35)}
-.t{color:#ff79a8}.tag{color:#79c0ff}.s{color:#a5d6a7}.c{color:#5c6478;font-style:italic}.k{color:#c792ea}.p{color:#7fd1ff}.n{color:#f5a97f}
-#divider{flex:0 0 6px;cursor:col-resize;background:var(--panel);border-left:1px solid var(--border);border-right:1px solid var(--border)}
-#divider:hover{background:var(--accent)}
-#preview{flex:1;border:none;background:#fff;width:100%}
-.hints{position:absolute;left:10px;bottom:10px;z-index:30;background:var(--panel2);border:1px solid var(--border);border-radius:var(--radius);box-shadow:0 10px 30px rgba(0,0,0,.5);max-height:220px;overflow:auto;min-width:260px}
-.hints div{padding:6px 12px;cursor:pointer;font:12px 'Consolas',monospace}
-.hints div.sel,.hints div:hover{background:var(--accent);color:#fff}
-.hints .ctx{padding:4px 12px;font-size:10px;color:var(--muted);border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--panel2)}
-aside#aiPanel{position:fixed;right:16px;bottom:16px;top:64px;width:360px;max-width:calc(100vw - 32px);background:var(--panel);border:1px solid var(--border);border-radius:14px;display:flex;flex-direction:column;z-index:50;box-shadow:0 20px 60px rgba(0,0,0,.6)}
-.ai-head{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--border);font-weight:600}
-.ai-head button{padding:2px 10px;background:transparent;font-size:15px}
-.ai-note{padding:8px 14px;font-size:12px;color:var(--muted);border-bottom:1px solid var(--border)}
-#aiChat{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:10px}
-.msg{max-width:92%;padding:9px 12px;border-radius:12px;font-size:13px;white-space:pre-wrap}
-.msg.user{align-self:flex-end;background:var(--accent);color:#fff;border-bottom-right-radius:3px}
-.msg.bot{align-self:flex-start;background:var(--panel2);border:1px solid var(--border);border-bottom-left-radius:3px}
-.msg button{margin-top:8px;width:100%;background:var(--accent2);color:#08221d;font-weight:600}
-#aiForm{display:flex;gap:8px;padding:10px;border-top:1px solid var(--border)}
-#aiInput{flex:1;background:var(--panel2);border:1px solid var(--border);border-radius:var(--radius);color:var(--text);padding:9px 12px;outline:none}
-#aiInput:focus{border-color:var(--accent)}
-dialog{background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:14px;padding:22px;max-width:520px;width:92%;box-shadow:0 20px 60px rgba(0,0,0,.6)}
-dialog::backdrop{background:rgba(0,0,0,.6)}
-dialog h3{margin:0 0 10px}
-dialog p{color:var(--muted);font-size:13px}
-.pub-actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
-.pub-actions a.btn{display:inline-block;padding:8px 14px;border-radius:var(--radius);background:var(--panel2);color:var(--text);text-decoration:none;font-size:13px}
-.pub-actions a.btn:hover{background:#2b3149}
-.pub-steps{background:var(--panel2);border-radius:8px;padding:10px 12px;font-size:12px}
-.gallery-head{display:flex;gap:10px;padding:14px 18px;background:var(--panel);border-bottom:1px solid var(--border);flex-wrap:wrap}
-.gallery-head input{flex:1;min-width:200px;background:var(--panel2);border:1px solid var(--border);border-radius:var(--radius);color:var(--text);padding:9px 12px;outline:none}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px;padding:18px}
-.card{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px}
-.card h4{margin:0;font-size:14px}
-.card .meta{font-size:11px;color:var(--muted)}
-.card .desc{font-size:12px;color:var(--muted);flex:1}
-.card .row{display:flex;gap:8px}
-.card .row button{flex:1;padding:6px 8px;font-size:12px}
-.card .badge{align-self:flex-start;font-size:10px;background:rgba(124,92,255,.18);color:#b9a5ff;padding:2px 8px;border-radius:10px}
-#galleryMsg{padding:40px 20px;text-align:center;color:var(--muted);font-size:13px;line-height:1.8}
-#galleryMsg code{background:var(--panel2);padding:2px 6px;border-radius:5px;font-size:12px}
-@media(max-width:760px){ #editorPane{flex:0 0 100%} #divider,#previewPane{display:none} }
+body{font:14px/1.5 -apple-system,'Segoe UI',Roboto,Arial,sans-serif;background:#0d1117;color:#e6edf3;display:flex;flex-direction:column}
+button{font:inherit;cursor:pointer;border:1px solid #30363d;background:#21262d;color:#e6edf3;border-radius:6px;padding:6px 12px}
+button:hover{background:#30363d}
+button.primary{background:#238636;border-color:#238636}
+button.primary:hover{background:#2ea043}
+button.danger{border-color:#da3633;color:#ff7b72}
+input,textarea{font:inherit;background:#0d1117;border:1px solid #30363d;border-radius:6px;color:#e6edf3;padding:7px 10px;width:100%}
+input:focus,textarea:focus{outline:none;border-color:#58a6ff}
+header{display:flex;align-items:center;gap:10px;padding:8px 14px;border-bottom:1px solid #30363d;flex-wrap:wrap}
+.logo{font-weight:700;font-size:17px;white-space:nowrap}
+nav{display:flex;gap:4px}
+nav .tab{border:none;background:transparent;padding:6px 12px;border-radius:6px;color:#8b949e}
+nav .tab.active{background:#21262d;color:#e6edf3}
+.actions{display:flex;gap:6px;align-items:center;margin-left:auto;flex-wrap:wrap}
+#userArea{display:flex;align-items:center;gap:8px}
+#userArea img{width:28px;height:28px;border-radius:50%}
+main{flex:1;overflow:hidden;display:flex;flex-direction:column}
+#split{flex:1;display:flex;overflow:hidden}
+.pane{display:flex;flex-direction:column;overflow:hidden;min-width:120px}
+#editorPane{flex:1 1 50%}
+#previewPane{flex:1 1 50%}
+.pane-head{padding:6px 12px;font-size:12px;color:#8b949e;border-bottom:1px solid #30363d;display:flex;justify-content:space-between;white-space:nowrap;overflow:hidden}
+#divider{width:5px;cursor:col-resize;background:#161b22;flex:0 0 5px}
+#divider:hover{background:#58a6ff33}
+#editorWrap{flex:1;display:flex;position:relative;overflow:hidden}
+#gutter{padding:10px 6px 10px 12px;text-align:right;color:#484f58;user-select:none;overflow:hidden;font:13px/1.55 ui-monospace,Consolas,monospace;white-space:pre}
+#codeWrap{flex:1;position:relative;overflow:hidden}
+#highlight,#code{font:13px/1.55 ui-monospace,Consolas,monospace;position:absolute;inset:0;padding:10px;white-space:pre;overflow:auto;tab-size:2}
+#highlight{pointer-events:none;color:#c9d1d9}
+#code{background:transparent;color:transparent;caret-color:#e6edf3;resize:none;border:none}
+#code:focus{outline:none}
+#hints{position:absolute;display:none;background:#161b22;border:1px solid #30363d;border-radius:8px;box-shadow:0 8px 24px #000a;z-index:50;max-height:220px;overflow:auto;min-width:220px}
+#hints div{padding:5px 10px;cursor:pointer;white-space:nowrap;font:12px ui-monospace,Consolas,monospace}
+#hints div.sel,#hints div:hover{background:#1f6feb;color:#fff}
+.t{color:#7ee787}.a{color:#79c0ff}.s{color:#a5d6ff}.c{color:#8b949e;font-style:italic}.k{color:#ff7b72}.n{color:#f2cc60}.f{color:#d2a8ff}
+iframe#preview{flex:1;border:none;background:#fff;width:100%}
+#viewProjects{flex:1;overflow:auto;padding:16px 20px}
+.proj-head{display:flex;gap:10px;align-items:center;margin-bottom:14px;flex-wrap:wrap}
+.proj-head h2{font-size:18px}
+#search{max-width:280px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.card{background:#161b22;border:1px solid #30363d;border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.card h3{font-size:15px}
+.card .meta{font-size:12px;color:#8b949e;display:flex;gap:10px;flex-wrap:wrap}
+.card .desc{font-size:13px;color:#8b949e;flex:1;min-height:20px}
+.card .btns{display:flex;gap:6px;flex-wrap:wrap}
+.card .btns button{padding:4px 10px;font-size:12px}
+.info{background:#161b22;border:1px solid #30363d;border-radius:10px;padding:14px;margin-bottom:14px;line-height:1.6}
+.overlay{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;z-index:100;padding:20px}
+.overlay.show{display:flex}
+.modal{background:#161b22;border:1px solid #30363d;border-radius:12px;max-width:640px;width:100%;max-height:90vh;overflow:auto;padding:20px}
+.modal.wide{max-width:1100px;height:90vh;display:flex;flex-direction:column}
+.modal h3{margin-bottom:12px}
+.modal .row{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.modal label{display:block;margin:10px 0 4px;font-size:13px;color:#8b949e}
+.modal .note{font-size:12px;color:#8b949e;margin-top:10px;line-height:1.6}
+.modal ol{margin:8px 0 8px 20px;line-height:1.8}
+.modal pre{background:#0d1117;border:1px solid #30363d;border-radius:8px;padding:10px;font:12px ui-monospace,Consolas,monospace;overflow:auto;white-space:pre-wrap;word-break:break-word}
+#assistantPanel{position:fixed;right:0;top:0;bottom:0;width:340px;background:#161b22;border-left:1px solid #30363d;z-index:90;display:none;flex-direction:column}
+#assistantPanel.show{display:flex}
+.ap-head{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid #30363d;font-weight:600}
+#chat{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:10px}
+.msg{max-width:90%;padding:8px 12px;border-radius:10px;font-size:13px;white-space:pre-wrap;word-break:break-word}
+.msg.user{align-self:flex-end;background:#1f6feb;color:#fff}
+.msg.bot{align-self:flex-start;background:#21262d}
+.ap-foot{padding:10px;border-top:1px solid #30363d;display:flex;gap:8px}
+#status{font-size:12px;color:#8b949e;padding:4px 14px;min-height:20px}
+#viewOverlay .bar{display:flex;gap:8px;padding:8px 12px;border-bottom:1px solid #30363d;align-items:center}
+#viewOverlay iframe{flex:1;border:none;background:#fff;width:100%}
+@media (max-width:760px){#divider{display:none}#editorPane{display:none}#previewPane{flex:1}}
 </style>
 </head>
 <body>
-
 <header>
-  <div class="logo">⚡ Web<em>Forge</em></div>
+  <div class="logo">⚡ WebForge</div>
   <nav>
-    <button class="tab active" id="tabEdit">Редактор</button>
-    <button class="tab" id="tabGallery">🌍 Проекты</button>
+    <button class="tab active" id="tabEditor">Редактор</button>
+    <button class="tab" id="tabProjects">🌍 Проекты</button>
   </nav>
   <div class="actions">
     <button id="btnNew">＋ Новый</button>
     <button id="btnSave">💾 Сохранить файл</button>
     <button id="btnPublish">🚀 Опубликовать</button>
-    <button id="btnAI">🤖 Ассистент</button>
+    <button id="btnAssistant">🤖 Ассистент</button>
+    <span id="userArea"></span>
   </div>
 </header>
-
-<main id="mainEditor">
-  <div class="pane" id="editorPane">
-    <div class="pane-title">index.html — редактор <span id="saveStatus">автосохранение: вкл</span></div>
-    <div id="editorWrap">
-      <div id="lineNums"></div>
-      <div id="editorStack">
-        <pre id="highlight" aria-hidden="true"></pre>
-        <textarea id="code" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
-        <div id="hints" class="hints hidden"></div>
+<main id="viewEditor">
+  <div id="split">
+    <section class="pane" id="editorPane">
+      <div class="pane-head"><span>index.html</span><span>автосохранение: вкл</span></div>
+      <div id="editorWrap">
+        <div id="gutter"></div>
+        <div id="codeWrap">
+          <pre id="highlight" aria-hidden="true"></pre>
+          <textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+        </div>
+        <div id="hints"></div>
       </div>
-    </div>
+    </section>
+    <div id="divider"></div>
+    <section class="pane" id="previewPane">
+      <div class="pane-head"><span>Предпросмотр (обновляется автоматически)</span></div>
+      <iframe id="preview" sandbox="allow-scripts allow-forms allow-modals allow-popups" title="preview"></iframe>
+    </section>
   </div>
-  <div id="divider"></div>
-  <div class="pane" id="previewPane">
-    <div class="pane-title">Предпросмотр (обновляется автоматически)</div>
-    <iframe id="preview" sandbox="allow-scripts allow-modals allow-forms allow-popups"></iframe>
-  </div>
+  <div id="status"></div>
 </main>
+<section id="viewProjects" hidden>
+  <div class="proj-head">
+    <h2>🌍 Проекты пользователей</h2>
+    <input id="search" placeholder="Поиск по названию или автору...">
+    <button id="btnRefresh">⟳ Обновить</button>
+  </div>
+  <div id="projInfo"></div>
+  <div id="grid" class="grid"></div>
+</section>
 
-<main id="mainGallery" class="hidden">
-  <div class="gallery-head">
-    <input id="galSearch" placeholder="🔍 Поиск проектов…">
-    <button id="galRefresh">⟳ Обновить</button>
-  </div>
-  <div class="grid" id="galleryGrid"></div>
-  <div id="galleryMsg"></div>
-</main>
-
-<aside id="aiPanel" class="hidden">
-  <div class="ai-head"><span>🤖 ИИ-ассистент</span>
-    <span><button id="aiSettings" title="Настройки API">⚙</button><button id="aiClose">✕</button></span>
-  </div>
-  <div class="ai-note">Офлайн-режим: безлимитно и бесплатно. Можно подключить свой API — кнопка ⚙.</div>
-  <div id="aiChat">
-    <div class="msg bot">Привет! Опишите, какой проект нужен — я соберу его целиком.
-Например: «лендинг кофейни», «список дел», «калькулятор», «таймер», «галерея» или «игра».</div>
-  </div>
-  <form id="aiForm"><input id="aiInput" placeholder="Опишите проект…" autocomplete="off"><button class="primary">➤</button></form>
-</aside>
-
-<dialog id="pubDialog">
-  <h3>🚀 Публикация</h3>
-  <p>Ваша страница готова. Скопируйте код или откройте как отдельную страницу:</p>
-  <div class="pub-actions">
-    <button id="pubCopy">📋 Копировать код</button>
-    <button id="pubOpen">🌍 Открыть страницу</button>
-  </div>
-  <p>Постоянный бесплатный домен вместо временной ссылки: скачайте файл и перетащите его на Netlify Drop — получите адрес вида <b>имя.netlify.app</b>:</p>
-  <div class="pub-actions">
-    <a class="btn" href="https://app.netlify.com/drop" target="_blank" rel="noopener">📦 Постоянный домен — Netlify Drop</a>
-    <a class="btn" id="pubGallery" href="#">🗂 В галерею проекта</a>
-  </div>
-  <p class="pub-steps">Галерея на GitHub Pages: 1) скачайте файл кнопкой «В галерею»; 2) положите его в папку <code>projects/</code> вашего репозитория; 3) добавьте запись в <code>projects/index.json</code> — по образцу демо-проекта; 4) отправьте Pull Request. Карточка появится у всех пользователей.</p>
-  <div class="pub-actions"><button id="pubClose">Закрыть</button></div>
-</dialog>
+<div class="overlay" id="publishOverlay"><div class="modal" id="publishModal"></div></div>
+<div class="overlay" id="setupOverlay"><div class="modal" id="setupModal"></div></div>
+<div class="overlay" id="viewOverlay"><div class="modal wide" id="viewModal"></div></div>
+<div id="assistantPanel">
+  <div class="ap-head"><span>🤖 ИИ-ассистент</span><span><button id="apSettings" title="Настройки API">⚙</button> <button id="apClose">✕</button></span></div>
+  <div id="chat"></div>
+  <div class="ap-foot"><input id="apInput" placeholder="Например: лендинг кофейни"><button id="apSend" class="primary">➤</button></div>
+</div>
 
 <script>
 'use strict';
-const $=s=>document.querySelector(s);
-const codeEl=$('#code'),hlEl=$('#highlight'),numsEl=$('#lineNums'),prev=$('#preview');
+/* ================= WebForge core ================= */
+var $ = function(s){ return document.querySelector(s); };
+var DEFAULT_CODE = [
+'<!DOCTYPE html>',
+'<html lang="ru">',
+'<head>',
+'  <meta charset="utf-8">',
+'  <title>Мой проект</title>',
+'  <style>',
+'    body{font-family:sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;background:linear-gradient(135deg,#667eea,#764ba2);color:#fff}',
+'    h1{font-size:42px}',
+'  </style>',
+'</head>',
+'<body>',
+'  <h1>Привет, WebForge! 🚀</h1>',
+'  <script>',
+'    console.log("Начните редактировать код слева");',
+'  <\/script>',
+'</body>',
+'</html>'
+].join('\n');
 
-/* ---------- подсветка ---------- */
-function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
-const HL_RE=/(&lt;!--[\s\S]*?--&gt;)|("(?:[^"\n\\]|\\.)*"|'(?:[^'\n\\]|\\.)*')|(&lt;\/?)([\w-]+)|(&gt;)|(\b(?:function|const|let|var|if|else|for|while|return|class|new|import|export|true|false|null|undefined|async|await|switch|case|break|try|catch)\b)|(\b[a-z-]+(?=\s*:))|(\b\d+(?:\.\d+)?\b)/g;
+var CODE = localStorage.getItem('wf_code') || DEFAULT_CODE;
+var cfg = null;
+try { cfg = JSON.parse(localStorage.getItem('wf_fbcfg') || 'null'); } catch(e){ cfg = null; }
+var auth = null, db = null, user = null, currentTab = 'editor', projects = [];
+
+/* ---------- Editor: highlight ---------- */
+function esc(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function highlight(src){
-  return esc(src).replace(HL_RE,(m,com,str,open,tag,close,kw,prop,num)=>{
-    if(com!==undefined)return '<span class="c">'+com+'</span>';
-    if(str!==undefined)return '<span class="s">'+str+'</span>';
-    if(open!==undefined)return '<span class="t">'+open+'</span><span class="tag">'+tag+'</span>';
-    if(close!==undefined)return '<span class="t">'+close+'</span>';
-    if(kw!==undefined)return '<span class="k">'+kw+'</span>';
-    if(prop!==undefined)return '<span class="p">'+prop+'</span>';
-    return '<span class="n">'+num+'</span>';
-  });
-}
-
-/* ---------- редактор ---------- */
-const DEFAULT='<!DOCTYPE html>\n<html lang="ru">\n<head>\n<meta charset="UTF-8">\n<title>Мой проект</title>\n<style>\n  body{font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;background:#f4f5fb;color:#22243a}\n  h1{font-size:42px;margin:0 0 8px}\n  p{color:#666}\n</style>\n</head>\n<body>\n  <div style="text-align:center">\n    <h1>Привет, WebForge! ⚡</h1>\n    <p>Начните писать код слева — справа всё появится.</p>\n  </div>\n</body>\n</html>';
-
-let saveTimer=null;
-function render(){
-  const v=codeEl.value;
-  hlEl.innerHTML=highlight(v)+'\n';
-  const n=v.split('\n').length;
-  if(numsEl.childElementCount!==n){
-    let s='';for(let i=1;i<=n;i++)s+='<span>'+i+'</span>';
-    numsEl.innerHTML=s;
+  var out = '', buf = '', i = 0, n = src.length;
+  function flush(){ if(buf){ out += esc(buf); buf = ''; } }
+  while(i < n){
+    var rest = src.slice(i), m = null;
+    if(rest[0] === '<' && (m = rest.match(/^(<\!--[\s\S]*?-->)/))){ flush(); out += '<span class="c">' + esc(m[0]) + '</span>'; i += m[0].length; continue; }
+    if(rest[0] === '"' || rest[0] === "'" || rest[0] === '`'){
+      m = rest[0] === '`' ? rest.match(/^`[^`]*`?/) : rest.match(/^"[^"\n]*"?|^'[^'\n]*'?/);
+      if(m){ flush(); out += '<span class="s">' + esc(m[0]) + '</span>'; i += m[0].length; continue; }
+    }
+    if(rest[0] === '<' && (m = rest.match(/^<\/?[a-zA-Z][\w-]*/))){ flush(); out += '<span class="t">' + esc(m[0]) + '</span>'; i += m[0].length; continue; }
+    if((m = rest.match(/^(function|return|if|else|for|while|const|let|var|new|class|typeof|document|window|console|setTimeout|setInterval|true|false|null)\b/))){
+      flush(); out += '<span class="k">' + m[0] + '</span>'; i += m[0].length; continue;
+    }
+    if((m = rest.match(/^\d+(\.\d+)?/))){ flush(); out += '<span class="n">' + m[0] + '</span>'; i += m[0].length; continue; }
+    if((m = rest.match(/^[A-Za-z-]+(?==)/))){ flush(); out += '<span class="a">' + m[0] + '</span>'; i += m[0].length; continue; }
+    buf += src[i]; i++;
   }
-  $('#saveStatus').textContent='сохранение…';
+  flush();
+  return out;
+}
+function render(){
+  var ta = $('#code'), pre = $('#highlight');
+  pre.innerHTML = highlight(CODE) + '\n';
+  var lines = CODE.split('\n').length, g = '';
+  for(var i=1;i<=lines;i++) g += i + '\n';
+  $('#gutter').textContent = g;
+  syncScroll();
+}
+function syncScroll(){
+  var ta = $('#code');
+  $('#highlight').scrollTop = ta.scrollTop;
+  $('#highlight').scrollLeft = ta.scrollLeft;
+  $('#gutter').scrollTop = ta.scrollTop;
+}
+var saveTimer = null;
+function onInput(){
+  CODE = $('#code').value;
+  render();
+  updatePreview();
+  updateHints();
   clearTimeout(saveTimer);
-  saveTimer=setTimeout(()=>{try{localStorage.setItem('webforge_code',v)}catch(e){}$('#saveStatus').textContent='автосохранение: вкл';},400);
-  prev.srcdoc=v;
+  saveTimer = setTimeout(function(){ localStorage.setItem('wf_code', CODE); }, 400);
 }
-codeEl.addEventListener('input',render);
-codeEl.addEventListener('scroll',()=>{hlEl.scrollTop=codeEl.scrollTop;hlEl.scrollLeft=codeEl.scrollLeft;numsEl.scrollTop=codeEl.scrollTop;});
+var prevTimer = null;
+function updatePreview(){
+  clearTimeout(prevTimer);
+  prevTimer = setTimeout(function(){ $('#preview').srcdoc = CODE; }, 250);
+}
 
-function setCode(v){codeEl.value=v;render();}
+/* ---------- Editor: hints ---------- */
+var HTML_HINTS = ['<html>','<head>','<title>','<meta>','<link>','<style>','<script>','<body>','<div>','<span>','<p>','<a>','<img>','<ul>','<ol>','<li>','<h1>','<h2>','<h3>','<header>','<footer>','<nav>','<main>','<section>','<article>','<aside>','<button>','<input>','<form>','<label>','<select>','<option>','<textarea>','<table>','<tr>','<td>','<th>','<video>','<audio>','<canvas>','<iframe>','<br>','<hr>','<strong>','<em>','<code>','<pre>'];
+var CSS_HINTS = ['display','position','flex-direction','justify-content','align-items','gap','margin','padding','width','height','color','background','background-color','border','border-radius','box-shadow','font-size','font-family','font-weight','line-height','text-align','text-decoration','opacity','transition','transform','grid-template-columns','overflow','z-index','top','left','right','bottom','max-width','min-height','cursor','animation','float','clear','visibility','white-space','letter-spacing','text-transform'];
+var JS_HINTS = ['document.querySelector','document.getElementById','document.createElement','addEventListener','querySelectorAll','innerHTML','textContent','classList.add','classList.remove','classList.toggle','setAttribute','getAttribute','appendChild','removeChild','setTimeout','setInterval','clearInterval','console.log','JSON.stringify','JSON.parse','localStorage.getItem','localStorage.setItem','Math.random','Math.floor','Math.round','Math.max','Array.isArray','push','pop','shift','slice','splice','indexOf','includes','forEach','map','filter','reduce','sort','join','split','trim','toUpperCase','toLowerCase','preventDefault','fetch','then','catch','async','await','return','function','const','let','var','if','else','for','while','switch','case','break','continue','true','false','null','undefined','this','new Date','document.title','window.location','style.display','style.color'];
+var hintState = { items: [], sel: 0, word: '', start: 0 };
+function contextAt(pos){
+  var before = CODE.slice(0, pos).toLowerCase();
+  var oS = before.lastIndexOf('<style'), oJ = before.lastIndexOf('<script');
+  var open = Math.max(oS, oJ);
+  if(open === -1) return 'html';
+  if(open === oJ) return before.indexOf('<\/script', open) === -1 ? 'js' : 'html';
+  return before.indexOf('</style', open) === -1 ? 'css' : 'html';
+}
+function currentWord(){
+  var ta = $('#code'), pos = ta.selectionStart;
+  var before = CODE.slice(0, pos);
+  var m = before.match(/[<\w.:-]+$/);
+  var word = m ? m[0] : '';
+  return { word: word, start: pos - word.length, pos: pos };
+}
+function updateHints(){
+  var ta = $('#code'), box = $('#hints');
+  var cw = currentWord(), w = cw.word;
+  if(w.length < 1){ hideHints(); return; }
+  var ctx = contextAt(cw.start), src = ctx === 'css' ? CSS_HINTS : (ctx === 'js' ? JS_HINTS : HTML_HINTS);
+  var lw = w.toLowerCase(), items = [];
+  for(var i=0;i<src.length;i++){
+    var h = src[i];
+    if(h.toLowerCase().indexOf(lw) === 0 && h.toLowerCase() !== lw) items.push(h);
+    if(items.length >= 8) break;
+  }
+  if(items.length === 0){ hideHints(); return; }
+  hintState = { items: items, sel: 0, word: w, start: cw.start };
+  box.innerHTML = '';
+  for(var j=0;j<items.length;j++){
+    var d = document.createElement('div');
+    d.textContent = items[j];
+    d.setAttribute('data-i', j);
+    d.onclick = function(){ acceptHint(+this.getAttribute('data-i')); };
+    box.appendChild(d);
+  }
+  markSel();
+  var p = caretXY(ta, cw.pos);
+  box.style.left = Math.min(p.x + 4, ta.clientWidth - 240) + 'px';
+  box.style.top = Math.min(p.y + 20, ta.clientHeight - 40) + 'px';
+  box.style.display = 'block';
+}
+function caretXY(ta, pos){
+  var div = document.createElement('div');
+  var st = getComputedStyle(ta);
+  div.style.cssText = 'position:absolute;visibility:hidden;white-space:pre;font:' + st.font + ';padding:10px;tab-size:2';
+  div.textContent = CODE.slice(0, pos);
+  var span = document.createElement('span');
+  span.textContent = '\u200b';
+  div.appendChild(span);
+  ta.parentNode.appendChild(div);
+  var r = span.getBoundingClientRect();
+  var ta = $('#code');
+  var tr = ta.getBoundingClientRect(), wr = $('#editorWrap').getBoundingClientRect();
+  var x = r.left - tr.left - ta.scrollLeft + (tr.left - wr.left);
+  var y = r.top - tr.top - ta.scrollTop + (tr.top - wr.top);
+  ta.parentNode.removeChild(div);
+  return { x: x, y: y };
+}
+function markSel(){
+  var box = $('#hints');
+  for(var i=0;i<box.children.length;i++) box.children[i].classList.toggle('sel', i === hintState.sel);
+}
+function hideHints(){ $('#hints').style.display = 'none'; }
+function acceptHint(i){
+  var h = hintState.items[i]; if(!h){ hideHints(); return; }
+  var ta = $('#code'), pos = ta.selectionStart;
+  var rest = CODE.slice(pos);
+  var afterWord = rest.match(/^[\w.:-]*/)[0];
+  ta.value = CODE = CODE.slice(0, hintState.start) + h + rest.slice(afterWord.length);
+  var np = hintState.start + h.length;
+  ta.setSelectionRange(np, np);
+  hideHints(); onInput(); ta.focus();
+}
 
-/* ---------- подсказки ---------- */
-const HINTS_HTML=['div','span','p','h1','h2','h3','h4','a','img','ul','ol','li','button','input','form','header','footer','section','article','nav','aside','main','table','tr','td','th','video','audio','canvas','svg','select','option','textarea','label','script','style','link','meta','br','hr','strong','em','blockquote'];
-const HINTS_CSS=['color','background','background-color','font-size','font-family','font-weight','margin','margin-top','margin-left','padding','border','border-radius','display','flex-direction','justify-content','align-items','grid-template-columns','gap','width','height','max-width','min-height','position','top','left','right','bottom','box-shadow','transition','transform','opacity','text-align','line-height','letter-spacing','cursor','z-index','overflow','white-space','animation','object-fit'];
-const HINTS_JS=['document.querySelector','document.getElementById','document.querySelectorAll','addEventListener','console.log','setTimeout','setInterval','clearInterval','localStorage.getItem','localStorage.setItem','JSON.parse','JSON.stringify','Math.random','Math.floor','Math.round','Array.from','forEach','map','filter','push','classList.add','classList.remove','classList.toggle','innerHTML','textContent','createElement','appendChild','remove','preventDefault','requestAnimationFrame','querySelector','closest','split','join','trim','toFixed','style.setProperty','getAttribute','setAttribute'];
-const PAIRED=new Set(['div','span','p','h1','h2','h3','h4','a','ul','ol','li','button','form','header','footer','section','article','nav','aside','main','table','thead','tbody','tr','td','th','video','audio','canvas','svg','select','option','textarea','label','script','style','strong','em','blockquote','title']);
-
-function contextAt(text,pos){
-  const before=text.slice(0,pos);
-  const lastStyleOpen=before.lastIndexOf('<style'),lastStyleClose=before.lastIndexOf('<\/style');
-  const lastScriptOpen=before.lastIndexOf('<script'),lastScriptClose=before.lastIndexOf('<\/script');
-  if(lastStyleOpen>-1&&lastStyleOpen>lastStyleClose)return 'css';
-  if(lastScriptOpen>-1&&lastScriptOpen>lastScriptClose)return 'js';
-  return 'html';
-}
-function currentWord(text,pos){
-  const m=/([A-Za-zА-Яа-яёЁ_<][\wА-Яа-яёЁ-]*)$/.exec(text.slice(0,pos));
-  return m?m[1]:'';
-}
-let hintItems=[],hintSel=0;
-const hintsEl=$('#hints');
-function showHints(){
-  const pos=codeEl.selectionStart,word=currentWord(codeEl.value,pos);
-  if(!word){hideHints();return;}
-  const hadLT=word[0]==='<';
-  const w=(hadLT?word.slice(1):word).toLowerCase();
-  if(!w){hideHints();return;}
-  const ctx=contextAt(codeEl.value,pos);
-  const list=(ctx==='css'?HINTS_CSS:ctx==='js'?HINTS_JS:HINTS_HTML).filter(h=>h.toLowerCase().startsWith(w)&&h.toLowerCase()!==w).slice(0,8);
-  if(!list.length){hideHints();return;}
-  hintItems=list.map(h=>({h,hadLT,ctx}));hintSel=0;
-  hintsEl.innerHTML='<div class="ctx">подсказки · '+(ctx==='css'?'CSS':ctx==='js'?'JS':'HTML')+' · Tab — вставить</div>'+
-    list.map((h,i)=>'<div class="'+(i===0?'sel':'')+'" data-i="'+i+'">'+h+'</div>').join('');
-  hintsEl.classList.remove('hidden');
-}
-function hideHints(){hintsEl.classList.add('hidden');hintItems=[];}
-function acceptHint(){
-  if(!hintItems.length)return;
-  const {h,hadLT,ctx}=hintItems[hintSel];
-  const pos=codeEl.selectionStart,word=currentWord(codeEl.value,pos);
-  const typed=hadLT?word.slice(1):word;
-  let ins=h.slice(typed.length);
-  if(hadLT){ins+='>';if(PAIRED.has(h))ins+='</'+h+'>';}
-  codeEl.setRangeText(ins,pos,pos,'end');
-  if(!hadLT&&ctx!=='html')codeEl.setRangeText(' ',codeEl.selectionStart,codeEl.selectionStart,'end');
-  hideHints();render();codeEl.focus();
-}
-hintsEl.addEventListener('mousedown',e=>{
-  const d=e.target.closest('[data-i]');if(!d)return;e.preventDefault();
-  hintSel=+d.dataset.i;acceptHint();
-});
-codeEl.addEventListener('input',showHints);
-codeEl.addEventListener('keydown',e=>{
-  if(hintItems.length){
-    if(e.key==='ArrowDown'){e.preventDefault();hintSel=(hintSel+1)%hintItems.length;paintSel();}
-    else if(e.key==='ArrowUp'){e.preventDefault();hintSel=(hintSel-1+hintItems.length)%hintItems.length;paintSel();}
-    else if(e.key==='Enter'||e.key==='Tab'){e.preventDefault();acceptHint();}
-    else if(e.key==='Escape'){hideHints();}
+/* ---------- Editor: keys ---------- */
+$('#code').addEventListener('input', onInput);
+$('#code').addEventListener('scroll', syncScroll);
+$('#code').addEventListener('click', hideHints);
+$('#code').addEventListener('blur', function(){ setTimeout(hideHints, 150); });
+$('#code').addEventListener('keydown', function(e){
+  var ta = $('#code');
+  var boxVisible = $('#hints').style.display === 'block';
+  if(boxVisible && (e.key === 'ArrowDown' || e.key === 'ArrowUp')){
+    e.preventDefault();
+    hintState.sel = (hintState.sel + (e.key === 'ArrowDown' ? 1 : hintState.items.length - 1)) % hintState.items.length;
+    markSel(); return;
+  }
+  if(boxVisible && (e.key === 'Enter' || e.key === 'Tab')){ e.preventDefault(); acceptHint(hintState.sel); return; }
+  if(e.key === 'Escape'){ hideHints(); return; }
+  if(e.key === 'Tab'){
+    e.preventDefault();
+    insertAtCursor('  ');
     return;
   }
-  if(e.key==='Tab'){e.preventDefault();codeEl.setRangeText('  ',codeEl.selectionStart,codeEl.selectionEnd,'end');}
+  if(e.key === 'Enter'){
+    e.preventDefault();
+    var pos = ta.selectionStart;
+    var lineStart = CODE.lastIndexOf('\n', pos - 1) + 1;
+    var line = CODE.slice(lineStart, pos);
+    var indent = (line.match(/^\s*/) || [''])[0];
+    var extra = /<[a-zA-Z][^>]*>[^<]*$/.test(CODE.slice(0, pos)) && !/\/>$/.test(CODE.slice(0, pos)) ? '  ' : '';
+    insertAtCursor('\n' + indent + extra);
+    return;
+  }
 });
-function paintSel(){[...hintsEl.querySelectorAll('[data-i]')].forEach((d,i)=>d.classList.toggle('sel',i===hintSel));}
-codeEl.addEventListener('blur',()=>setTimeout(hideHints,150));
+function insertAtCursor(text){
+  var ta = $('#code'), s = ta.selectionStart, epos = ta.selectionEnd;
+  ta.value = CODE = CODE.slice(0, s) + text + CODE.slice(epos);
+  ta.setSelectionRange(s + text.length, s + text.length);
+  onInput();
+}
 
-/* ---------- разделитель ---------- */
+/* ---------- Divider ---------- */
 (function(){
-  const div=$('#divider'),ep=$('#editorPane');let drag=false;
-  div.addEventListener('mousedown',()=>{drag=true;document.body.style.cursor='col-resize';});
-  document.addEventListener('mouseup',()=>{drag=false;document.body.style.cursor='';});
-  document.addEventListener('mousemove',e=>{
-    if(!drag)return;
-    const r=$('main').getBoundingClientRect();
-    const p=Math.min(85,Math.max(15,(e.clientX-r.left)/r.width*100));
-    ep.style.flex='0 0 '+p+'%';
+  var dragging = false;
+  $('#divider').addEventListener('mousedown', function(e){ dragging = true; e.preventDefault(); });
+  document.addEventListener('mousemove', function(e){
+    if(!dragging) return;
+    var split = $('#split'), r = split.getBoundingClientRect();
+    var pct = Math.min(85, Math.max(15, (e.clientX - r.left) / r.width * 100));
+    $('#editorPane').style.flex = '0 0 ' + pct + '%';
+    $('#previewPane').style.flex = '1 1 auto';
   });
+  document.addEventListener('mouseup', function(){ dragging = false; });
 })();
 
-/* ---------- сохранение / новый ---------- */
-function download(name,text){
-  const a=document.createElement('a');
-  a.href=URL.createObjectURL(new Blob([text],{type:'text/html'}));
-  a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+/* ---------- Tabs ---------- */
+function setTab(t){
+  currentTab = t;
+  $('#viewEditor').style.display = t === 'editor' ? 'flex' : 'none';
+  $('#viewProjects').hidden = t !== 'projects';
+  $('#tabEditor').classList.toggle('active', t === 'editor');
+  $('#tabProjects').classList.toggle('active', t === 'projects');
+  if(t === 'projects') loadProjects();
 }
-function slugFrom(doc){
-  const m=/<title>([^<]*)<\/title>/i.exec(doc);
-  let s=(m?m[1]:'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
-  return s||'my-site';
+$('#tabEditor').onclick = function(){ setTab('editor'); };
+$('#tabProjects').onclick = function(){ setTab('projects'); };
+$('#btnNew').onclick = function(){ if(confirm('Создать новый проект? Текущий код будет заменён.')){ CODE = DEFAULT_CODE; $('#code').value = CODE; render(); updatePreview(); onInput(); } };
+$('#btnSave').onclick = function(){ download(CODE, 'index.html'); };
+
+function download(text, name){
+  var b = new Blob([text], { type: 'text/html;charset=utf-8' });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(b);
+  a.download = name;
+  a.click();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); }, 2000);
 }
-$('#btnSave').onclick=()=>download(slugFrom(codeEl.value)+'.html',codeEl.value);
-$('#btnNew').onclick=()=>{if(confirm('Создать новый проект? Текущий код будет заменён (файл можно заранее сохранить).'))setCode(DEFAULT);};
+function slug(s){ return (s || 'project').toLowerCase().replace(/[^a-zа-яё0-9]+/gi,'-').replace(/^-+|-+$/g,'').slice(0,40) || 'project'; }
 
-/* ---------- публикация ---------- */
-const pubDialog=$('#pubDialog');let pubURL=null;
-$('#btnPublish').onclick=()=>{
-  pubURL=URL.createObjectURL(new Blob([codeEl.value],{type:'text/html'}));
-  pubDialog.showModal();
-};
-$('#pubClose').onclick=()=>pubDialog.close();
-$('#pubOpen').onclick=()=>window.open(pubURL,'_blank');
-$('#pubCopy').onclick=async()=>{
-  try{await navigator.clipboard.writeText(codeEl.value);}
-  catch(e){const t=document.createElement('textarea');t.value=codeEl.value;document.body.appendChild(t);t.select();document.execCommand('copy');t.remove();}
-  $('#pubCopy').textContent='✅ Скопировано';
-  setTimeout(()=>$('#pubCopy').textContent='📋 Копировать код',1500);
-};
-$('#pubGallery').onclick=e=>{e.preventDefault();download(slugFrom(codeEl.value)+'.html',codeEl.value);pubDialog.close();switchTab('editor');};
-
-/* ---------- вкладки ---------- */
-function switchTab(tab){
-  $('#mainEditor').classList.toggle('hidden',tab!=='editor');
-  $('#previewPane').classList.toggle('hidden',tab!=='editor');
-  $('#divider').classList.toggle('hidden',tab!=='editor');
-  $('#mainGallery').classList.toggle('hidden',tab!=='gallery');
-  $('#tabEdit').classList.toggle('active',tab==='editor');
-  $('#tabGallery').classList.toggle('active',tab==='gallery');
-  if(tab==='gallery')loadGallery();
+/* ---------- Firebase: init, auth ---------- */
+function initFirebase(){
+  if(!cfg || typeof firebase === 'undefined') return false;
+  try {
+    if(!firebase.apps.length) firebase.initializeApp(cfg);
+    auth = firebase.auth();
+    db = firebase.firestore();
+    auth.onAuthStateChanged(function(u){ user = u; renderUser(); if(currentTab === 'projects') loadProjects(); });
+    return true;
+  } catch(e){ console.error(e); return false; }
 }
-$('#tabEdit').onclick=()=>switchTab('editor');
-$('#tabGallery').onclick=()=>switchTab('gallery');
-
-/* ---------- ИИ-ассистент ---------- */
-const aiPanel=$('#aiPanel'),aiChat=$('#aiChat');
-$('#btnAI').onclick=()=>aiPanel.classList.toggle('hidden');
-$('#aiClose').onclick=()=>aiPanel.classList.add('hidden');
-function addMsg(cls,text,btnLabel,tpl){
-  const d=document.createElement('div');d.className='msg '+cls;d.textContent=text;
-  if(tpl){const b=document.createElement('button');b.textContent=btnLabel||'✨ Вставить в редактор';
-    b.onclick=()=>{setCode(tpl);aiPanel.classList.add('hidden');switchTab('editor');};d.appendChild(document.createElement('br'));d.appendChild(b);}
-  aiChat.appendChild(d);aiChat.scrollTop=aiChat.scrollHeight;
+function renderUser(){
+  var area = $('#userArea');
+  if(user){
+    var name = user.displayName || 'Пользователь';
+    area.innerHTML = '';
+    if(user.photoURL){ var im = document.createElement('img'); im.src = user.photoURL; im.alt = name; area.appendChild(im); }
+    var sp = document.createElement('span'); sp.textContent = name; sp.style.fontSize = '13px'; area.appendChild(sp);
+    var out = document.createElement('button'); out.textContent = 'Выйти'; out.onclick = function(){ auth.signOut(); }; area.appendChild(out);
+  } else {
+    area.innerHTML = '';
+    var b = document.createElement('button');
+    b.innerHTML = '🔐 Войти';
+    b.onclick = login;
+    area.appendChild(b);
+  }
 }
-let aiCfg=null;
-$('#aiSettings').onclick=()=>{
-  const base=prompt('Адрес API (OpenAI-совместимый), например https://api.openai.com/v1:',aiCfg?aiCfg.base:'');
-  if(base===null)return;
-  const key=prompt('API-ключ:',aiCfg?aiCfg.key:'');
-  if(key===null)return;
-  if(!base||!key){aiCfg=null;addMsg('bot','⚙ Возвращаюсь в офлайн-режим — он работает безлимитно и бесплатно.');return;}
-  aiCfg={base:base.replace(/\/+$/,''),key};
-  addMsg('bot','⚙ API подключён. Теперь я пишу код свободно под любой ваш запрос.');
-};
-const TPL={};
-TPL.landing='<!DOCTYPE html>\n<html lang="ru">\n<head>\n<meta charset="UTF-8">\n<meta name="viewport" content="width=device-width, initial-scale=1.0">\n<title>Кофейня «Пурга»</title>\n<style>\n  body{margin:0;font-family:Georgia,serif;background:#1a1410;color:#f5ede2}\n  header{display:flex;justify-content:space-between;align-items:center;padding:18px 6vw;background:#120d09;position:sticky;top:0}\n  .logo{font-size:22px;font-weight:bold;letter-spacing:1px}\n  nav a{color:#c9b394;text-decoration:none;margin-left:22px}\n  nav a:hover{color:#f5ede2}\n  .hero{text-align:center;padding:110px 6vw;background:linear-gradient(rgba(20,12,6,.55),rgba(20,12,6,.55)),url(https://picsum.photos/seed/coffee/1600/700) center/cover}\n  .hero h1{font-size:52px;margin:0 0 14px}\n  .hero p{font-size:19px;color:#e6d6bd}\n  .btn{display:inline-block;margin-top:26px;padding:14px 34px;background:#c98a4b;color:#1a1410;border-radius:30px;text-decoration:none;font-weight:bold}\n  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:22px;padding:60px 6vw}\n  .card{background:#241a12;border-radius:14px;padding:26px;text-align:center}\n  .card h3{color:#c98a4b}\n  footer{text-align:center;padding:30px;color:#8a7a64;border-top:1px solid #2e2318}\n</style>\n</head>\n<body>\n<header>\n  <div class="logo">☕ Пурга</div>\n  <nav><a href="#menu">Меню</a><a href="#about">О нас</a><a href="#contacts">Контакты</a></nav>\n</header>\n<section class="hero">\n  <h1>Кофейня «Пурга»</h1>\n  <p>Самый горячий кофе в самом снежном городе</p>\n  <a class="btn" href="#menu">Посмотреть меню</a>\n</section>\n<section class="cards" id="menu">\n  <div class="card"><h3>Эспрессо</h3><p>Плотный, с плотной пенкой. 150 ₽</p></div>\n  <div class="card"><h3>Капучино</h3><p>Нежный, на фермерском молоке. 220 ₽</p></div>\n  <div class="card"><h3>Какао с зефиром</h3><p>Для тех, кто за уют. 190 ₽</p></div>\n</section>\n<footer id="contacts">© 2026 Кофейня «Пурга» · ул. Метелистая, 7</footer>\n</body>\n</html>';
-TPL.todo='<!DOCTYPE html>\n<html lang="ru">\n<head>\n<meta charset="UTF-8">\n<title>Список дел</title>\n<style>\n  body{font-family:system-ui,sans-serif;background:#eef1f7;margin:0;display:flex;justify-content:center;padding:40px 16px}\n  .app{background:#fff;border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.08);padding:24px;width:420px;max-width:100%}\n  h1{margin:0 0 16px;font-size:22px}\n  form{display:flex;gap:8px}\n  input{flex:1;padding:10px;border:1px solid #dde;border-radius:8px;outline:none}\n  button{background:#4f6df5;color:#fff;border:none;border-radius:8px;padding:0 16px;cursor:pointer}\n  ul{list-style:none;padding:0;margin:18px 0 0}\n  li{display:flex;align-items:center;gap:10px;padding:10px;border-bottom:1px solid #eef}\n  li.done span{text-decoration:line-through;color:#999}\n  li span{flex:1;cursor:pointer}\n  .del{background:none;color:#e0556a;font-size:16px;padding:0 4px}\n</style>\n</head>\n<body>\n<div class="app">\n  <h1>✅ Мои дела</h1>\n  <form id="f"><input id="t" placeholder="Новое дело…" required><button>Добавить</button></form>\n  <ul id="list"></ul>\n</div>\n<script>\n  var KEY="webforge_todo";\n  var items=JSON.parse(localStorage.getItem(KEY)||"[]");\n  function save(){localStorage.setItem(KEY,JSON.stringify(items));}\n  function draw(){\n    var ul=document.getElementById("list");ul.innerHTML="";\n    items.forEach(function(it,i){\n      var li=document.createElement("li");\n      if(it.done)li.className="done";\n      var cb=document.createElement("input");cb.type="checkbox";cb.checked=it.done;\n      cb.onchange=function(){items[i].done=cb.checked;save();draw();};\n      var sp=document.createElement("span");sp.textContent=it.text;\n      var del=document.createElement("button");del.className="del";del.textContent="✕";\n      del.onclick=function(){items.splice(i,1);save();draw();};\n      li.appendChild(cb);li.appendChild(sp);li.appendChild(del);ul.appendChild(li);\n    });\n  }\n  document.getElementById("f").onsubmit=function(e){\n    e.preventDefault();\n    var t=document.getElementById("t");\n    items.push({text:t.value,done:false});t.value="";save();draw();\n  };\n  draw();\n<\/script>\n</body>\n</html>';
-TPL.calc='<!DOCTYPE html>\n<html lang="ru">\n<head>\n<meta charset="UTF-8">\n<title>Калькулятор</title>\n<style>\n  body{font-family:system-ui,sans-serif;background:#20232e;margin:0;min-height:100vh;display:grid;place-items:center}\n  .calc{background:#2b3040;border-radius:18px;padding:18px;box-shadow:0 16px 40px rgba(0,0,0,.4)}\n  #out{background:#1a1d26;color:#7ef7c8;border-radius:10px;padding:16px;text-align:right;font-size:26px;margin-bottom:12px;min-height:32px;font-family:monospace}\n  .keys{display:grid;grid-template-columns:repeat(4,64px);gap:8px}\n  button{height:52px;border:none;border-radius:10px;font-size:19px;background:#3a4054;color:#fff;cursor:pointer}\n  button:hover{background:#474e66}\n  .op{background:#5c5cff}.eq{background:#00c896}\n  .clr{background:#e0556a}\n</style>\n</head>\n<body>\n<div class="calc">\n  <div id="out">0</div>\n  <div class="keys">\n    <button class="clr">C</button><button class="op">(</button><button class="op">)</button><button class="op">/</button>\n    <button>7</button><button>8</button><button>9</button><button class="op">*</button>\n    <button>4</button><button>5</button><button>6</button><button class="op">-</button>\n    <button>1</button><button>2</button><button>3</button><button class="op">+</button>\n    <button>0</button><button>.</button><button class="eq" style="grid-column:span 2">=</button>\n  </div>\n</div>\n<script>\n  var out=document.getElementById("out"),expr="";\n  function draw(){out.textContent=expr||"0";}\n  function press(k){\n    if(k==="C"){expr="";}\n    else if(k==="="){\n      if(/^[0-9+\\-*/(). ]+$/.test(expr)&&expr){\n        try{var r=Function("return ("+expr+")")();expr=String(Math.round(r*1e10)/1e10);}catch(e){expr="Ошибка";}\n      }\n    } else if(expr==="Ошибка"){expr=k;} else {expr+=k;}\n    draw();\n  }\n  Array.prototype.forEach.call(document.querySelectorAll(".keys button"),function(b){\n    b.onclick=function(){press(b.textContent);};\n  });\n  draw();\n<\/script>\n</body>\n</html>';
-TPL.timer='<!DOCTYPE html>\n<html lang="ru">\n<head>\n<meta charset="UTF-8">\n<title>Таймер</title>\n<style>\n  body{font-family:system-ui,sans-serif;background:#101823;color:#fff;margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px}\n  #clock{font-size:78px;font-weight:200;letter-spacing:3px;font-family:monospace}\n  .row{display:flex;gap:12px}\n  button{padding:12px 26px;border:none;border-radius:26px;font-size:15px;cursor:pointer;background:#2a3850;color:#fff}\n  button.primary{background:#00c896;color:#06251c;font-weight:700}\n  .modes{display:flex;gap:8px}\n  .modes button{padding:8px 16px;border-radius:16px;font-size:13px;opacity:.6}\n  .modes button.act{opacity:1;background:#00c896;color:#06251c;font-weight:700}\n</style>\n</head>\n<body>\n<div class="modes"><button class="act" data-m="1500">Работа 25 мин</button><button data-m="300">Отдых 5 мин</button></div>\n<div id="clock">25:00</div>\n<div class="row"><button class="primary" id="start">▶ Старт</button><button id="reset">⟲ Сброс</button></div>\n<script>\n  var total=1500,left=1500,run=false,tick=null;\n  var clock=document.getElementById("clock"),startBtn=document.getElementById("start");\n  function draw(){\n    var m=Math.floor(left/60),s=left%60;\n    clock.textContent=(m<10?"0":"")+m+":"+(s<10?"0":"")+s;\n    document.title=(run?clock.textContent+" — ":"")+"Таймер";\n  }\n  function stop(){run=false;clearInterval(tick);startBtn.textContent="▶ Старт";}\n  startBtn.onclick=function(){\n    if(run){stop();return;}\n    run=true;startBtn.textContent="⏸ Пауза";\n    tick=setInterval(function(){\n      left--;draw();\n      if(left<=0){stop();left=total;alert("Время вышло! ⏰");}\n    },1000);\n  };\n  document.getElementById("reset").onclick=function(){stop();left=total;draw();};\n  Array.prototype.forEach.call(document.querySelectorAll(".modes button"),function(b){\n    b.onclick=function(){\n      Array.prototype.forEach.call(document.querySelectorAll(".modes button"),function(x){x.classList.remove("act");});\n      b.classList.add("act");stop();total=+b.dataset.m;left=total;draw();\n    };\n  });\n  draw();\n<\/script>\n</body>\n</html>';
-TPL.gallery='<!DOCTYPE html>\n<html lang="ru">\n<head>\n<meta charset="UTF-8">\n<title>Галерея</title>\n<style>\n  body{font-family:system-ui,sans-serif;margin:0;background:#14161d;color:#eee}\n  h1{text-align:center;padding:26px 0 6px;font-size:26px}\n  p.sub{text-align:center;color:#8a90a5;margin:0 0 24px}\n  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;padding:0 4vw 40px}\n  img{width:100%;height:190px;object-fit:cover;border-radius:12px;cursor:pointer;transition:.2s}\n  img:hover{transform:scale(1.03)}\n  #lb{position:fixed;inset:0;background:rgba(0,0,0,.9);display:none;place-items:center;cursor:zoom-out}\n  #lb img{max-width:92vw;max-height:92vh;height:auto;border-radius:8px}\n</style>\n</head>\n<body>\n<h1>🖼 Моя галерея</h1>\n<p class="sub">Нажмите на фото, чтобы увеличить</p>\n<div class="grid" id="g"></div>\n<div id="lb"><img id="big" alt=""></div>\n<script>\n  var g=document.getElementById("g"),lb=document.getElementById("lb"),big=document.getElementById("big");\n  for(var i=1;i<=8;i++){\n    var im=document.createElement("img");\n    im.src="https://picsum.photos/seed/forge"+i+"/440/320";im.alt="Фото "+i;\n    im.onclick=(function(src){return function(){big.src=src;lb.style.display="grid";};})("https://picsum.photos/seed/forge"+i+"/1200/900");\n    g.appendChild(im);\n  }\n  lb.onclick=function(){lb.style.display="none";};\n<\/script>\n</body>\n</html>';
-TPL.game='<!DOCTYPE html>\n<html lang="ru">\n<head>\n<meta charset="UTF-8">\n<title>Угадай число</title>\n<style>\n  body{font-family:system-ui,sans-serif;background:#1d1f2e;color:#fff;margin:0;min-height:100vh;display:grid;place-items:center}\n  .box{text-align:center;background:#2a2d44;padding:36px 44px;border-radius:18px;box-shadow:0 16px 40px rgba(0,0,0,.4)}\n  h1{font-size:24px;margin:0 0 6px}\n  #msg{min-height:24px;color:#8de8c5;margin:14px 0}\n  input{width:110px;padding:10px;font-size:18px;text-align:center;border:none;border-radius:9px;outline:none;background:#1d1f2e;color:#fff}\n  button{padding:11px 22px;border:none;border-radius:9px;background:#7c5cff;color:#fff;font-size:15px;cursor:pointer;margin-left:8px}\n  #tries{color:#8a90a5;font-size:13px}\n</style>\n</head>\n<body>\n<div class="box">\n  <h1>🎯 Угадай число</h1>\n  <p id="tries">от 1 до 100</p>\n  <div><input id="inp" type="number" min="1" max="100"><button id="go">Проверить</button></div>\n  <div id="msg">Введите число и нажмите «Проверить»</div>\n  <button id="again" style="background:#3a3d55">⟲ Заново</button>\n</div>\n<script>\n  var secret,attempts;\n  function reset(){secret=Math.floor(Math.random()*100)+1;attempts=0;msg.textContent="Введите число и нажмите «Проверить»";msg.style.color="#8de8c5";}\n  var msg=document.getElementById("msg"),inp=document.getElementById("inp");\n  function check(){\n    var v=+inp.value;\n    if(!v||v<1||v>100){msg.textContent="Число должно быть от 1 до 100";msg.style.color="#ffb08a";return;}\n    attempts++;\n    if(v===secret){msg.textContent="🎉 Верно! Это "+secret+". Попыток: "+attempts;msg.style.color="#8de8c5";}\n    else if(v<secret){msg.textContent="Больше ⬆ (попыток: "+attempts+")";msg.style.color="#ffd58a";}\n    else{msg.textContent="Меньше ⬇ (попыток: "+attempts+")";msg.style.color="#ffd58a";}\n    inp.select();\n  }\n  document.getElementById("go").onclick=check;\n  inp.onkeydown=function(e){if(e.key==="Enter")check();};\n  document.getElementById("again").onclick=reset;\n  reset();\n<\/script>\n</body>\n</html>';
+function login(){
+  if(!cfg){ openSetup(); return; }
+  if(!auth){ setStatus('Не удалось загрузить Firebase. Проверьте интернет.'); return; }
+  var p = new firebase.auth.GoogleAuthProvider();
+  auth.signInWithPopup(p).catch(function(){ auth.signInWithRedirect(p); });
+}
 
-const INTENTS=[
-  {k:['лендинг','landing','сайт','кофе','кафе','визитк'],tpl:TPL.landing,name:'Лендинг кофейни'},
-  {k:['список','дел','todo','таск','задач'],tpl:TPL.todo,name:'Список дел'},
-  {k:['калькулятор','calc','счет','посчитать'],tpl:TPL.calc,name:'Калькулятор'},
-  {k:['таймер','помидор','pomodoro','секундомер','обратн'],tpl:TPL.timer,name:'Таймер'},
-  {k:['галере','фото','картин','изображ'],tpl:TPL.gallery,name:'Галерея'},
-  {k:['игр','game','угадай'],tpl:TPL.game,name:'Игра «Угадай число»'}
-];
-$('#aiForm').onsubmit=async e=>{
-  e.preventDefault();
-  const q=$('#aiInput').value.trim();if(!q)return;
-  $('#aiInput').value='';
-  addMsg('user',q);
-  if(aiCfg){
-    addMsg('bot','⏳ Думаю…');
-    try{
-      const r=await fetch(aiCfg.base+'/chat/completions',{
-        method:'POST',
-        headers:{'Content-Type':'application/json','Authorization':'Bearer '+aiCfg.key},
-        body:JSON.stringify({model:'gpt-4o-mini',messages:[
-          {role:'system',content:'Ты генератор веб-страниц. Отвечай ТОЛЬКО полным HTML-документом (doctype, head, style, script) без пояснений, на русском языке, готовым к запуску.'},
-          {role:'user',content:q}]})
-      });
-      const j=await r.json();
-      let code=j.choices&&j.choices[0]&&j.choices[0].message?j.choices[0].message.content:'';
-      code=code.replace(/```[a-z]*\n?/g,'').trim();
-      if(!code)throw 0;
-      addMsg('bot','Готово! Проверьте код перед вставкой — я мог ошибиться в деталях.','✨ Вставить в редактор',code);
-    }catch(err){
-      addMsg('bot','⚠ Не получилось связаться с API. Проверьте адрес и ключ (⚙), или воспользуйтесь офлайн-режимом — напишите, например, «лендинг».');
+/* ---------- Setup modal ---------- */
+var RULES = "rules_version = '2';\nservice cloud.firestore {\n  match /databases/{database}/documents {\n    match /projects/{id} {\n      allow read: if true;\n      allow create: if request.auth != null;\n      allow update: if (request.auth != null && request.auth.uid == resource.data.uid)\n        || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['views','downloads']);\n      allow delete: if request.auth != null && request.auth.uid == resource.data.uid;\n    }\n  }\n}";
+function openSetup(){
+  var m = $('#setupModal');
+  m.innerHTML =
+    '<h3>⚙️ Подключить Firebase (бесплатно)</h3>' +
+    '<p style="font-size:13px;line-height:1.6">Регистрация и публикация работают через Firebase от Google — тариф Spark бесплатный и без карты. Настройка один раз, минут пять:</p>' +
+    '<ol>' +
+    '<li>Откройте <b>console.firebase.google.com</b> → «Создать проект» (Analytics можно отключить).</li>' +
+    '<li>На главной проекта нажмите значок <b>&lt;/&gt; (Web)</b>, придумайте имя приложения и скопируйте объект <code>firebaseConfig</code>.</li>' +
+    '<li>В разделе <b>Authentication → Sign-in method</b> включите провайдер <b>Google</b>. Там же в «Authorized domains» добавьте домен, где размещён сайт (например, <code>ваш-ник.github.io</code>).</li>' +
+    '<li>В разделе <b>Firestore Database</b> нажмите «Создать базу» (регион любой, режим production) и вставьте правила ниже на вкладке Rules.</li>' +
+    '</ol>' +
+    '<label>Правила Firestore:</label>' +
+    '<pre id="rulesText">' + esc(RULES) + '</pre>' +
+    '<div class="row"><button id="copyRules">📋 Копировать правила</button></div>' +
+    '<label>Вставьте сюда firebaseConfig (весь объект целиком):</label>' +
+    '<textarea id="cfgInput" rows="8" placeholder=\'{\n  "apiKey": "...",\n  "authDomain": "...",\n  "projectId": "...",\n  ...\n}\'></textarea>' +
+    '<div class="row"><button id="saveCfg" class="primary">Подключить</button>' +
+    (cfg ? '<button id="delCfg" class="danger">Отключить Firebase</button>' : '') +
+    '<button id="closeSetup">Закрыть</button></div>' +
+    '<p class="note">Без Firebase приложение остаётся полностью рабочим: редактор, ассистент, сохранение файлов — всё на месте. С Firebase добавляются вход через Google и общая галерея.</p>';
+  $('#setupOverlay').classList.add('show');
+  $('#copyRules').onclick = function(){ navigator.clipboard.writeText(RULES); this.textContent = '✅ Скопировано'; };
+  $('#saveCfg').onclick = function(){
+    var t = $('#cfgInput').value.trim();
+    var mm = t.match(/\{[\s\S]*\}/);
+    if(!mm){ setStatus('Похоже, это не firebaseConfig. Вставьте объект целиком.'); return; }
+    try {
+      var c = null;
+      try { c = JSON.parse(mm[0]); } catch(pe) { c = new Function('return (' + mm[0] + ')')(); }
+      if(!c || !c.apiKey || !c.projectId) throw new Error('нет apiKey или projectId');
+      localStorage.setItem('wf_fbcfg', JSON.stringify(c));
+      location.reload();
+    } catch(e){ setStatus('Не удалось разобрать конфиг: ' + e.message); }
+  };
+  if(cfg) $('#delCfg').onclick = function(){ localStorage.removeItem('wf_fbcfg'); location.reload(); };
+  $('#closeSetup').onclick = function(){ $('#setupOverlay').classList.remove('show'); };
+}
+function setStatus(t){ $('#status').textContent = t; }
+
+/* ---------- Publish ---------- */
+$('#btnPublish').onclick = openPublish;
+function openPublish(){
+  var m = $('#publishModal');
+  var html = '<h3>🚀 Публикация</h3>';
+  if(cfg && user){
+    html +=
+      '<label>Название проекта</label><input id="pubTitle" placeholder="Мой сайт">' +
+      '<label>Короткое описание (необязательно)</label><input id="pubDesc" placeholder="О чём этот проект">' +
+      '<div class="row"><button id="pubGo" class="primary">🌍 Опубликовать в общую галерею</button></div>' +
+      '<p class="note">После публикации проект появится на вкладке «Проекты» у всех пользователей: его можно открыть, скачать и открыть в редакторе. Опубликовать можно сколько угодно проектов — бесплатно.</p>';
+  } else if(cfg){
+    html += '<div class="info">Чтобы публиковать проекты в общую галерею, войдите в аккаунт Google.</div><div class="row"><button id="pubLogin" class="primary">🔐 Войти через Google</button></div>';
+  } else {
+    html += '<div class="info">Для публикации в общую галерею подключите бесплатный Firebase: это даст вход через Google и общую базу проектов для всех пользователей.</div><div class="row"><button id="pubSetup" class="primary">⚙️ Подключить (5 минут)</button></div>';
+  }
+  html +=
+    '<hr style="border-color:#30363d;margin:14px 0">' +
+    '<p style="font-size:13px;color:#8b949e;margin-bottom:8px">Локальные варианты — без интернета и базы:</p>' +
+    '<div class="row">' +
+    '<button id="pubCopy">📋 Копировать код</button>' +
+    '<button id="pubOpen">🌍 Открыть страницу</button>' +
+    '<button id="pubFile">💾 Скачать файл</button>' +
+    '<a href="https://app.netlify.com/drop" target="_blank"><button>📦 Постоянный домен — Netlify Drop</button></a>' +
+    '<button id="pubClose">Закрыть</button></div>';
+  m.innerHTML = html;
+  $('#publishOverlay').classList.add('show');
+  $('#pubClose').onclick = function(){ $('#publishOverlay').classList.remove('show'); };
+  $('#pubCopy').onclick = function(){ navigator.clipboard.writeText(CODE); this.textContent = '✅ Скопировано'; };
+  $('#pubOpen').onclick = function(){ openView(CODE, 'Предпросмотр страницы'); };
+  $('#pubFile').onclick = function(){ download(CODE, 'index.html'); };
+  if($('#pubSetup')) $('#pubSetup').onclick = function(){ $('#publishOverlay').classList.remove('show'); openSetup(); };
+  if($('#pubLogin')) $('#pubLogin').onclick = login;
+  if($('#pubGo')) $('#pubGo').onclick = function(){
+    var title = ($('#pubTitle').value || 'Без названия').slice(0, 60);
+    var desc = ($('#pubDesc').value || '').slice(0, 200);
+    var btn = $('#pubGo');
+    btn.disabled = true; btn.textContent = 'Публикую...';
+    db.collection('projects').add({
+      title: title, desc: desc,
+      author: user.displayName || 'Аноним',
+      uid: user.uid, code: CODE,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+      views: 0, downloads: 0
+    }).then(function(){
+      btn.textContent = '✅ Опубликовано!';
+      setTimeout(function(){ $('#publishOverlay').classList.remove('show'); setTab('projects'); }, 700);
+    }).catch(function(err){
+      btn.disabled = false; btn.textContent = '🌍 Опубликовать в общую галерею';
+      setStatus('Ошибка публикации: ' + err.message + (err.code === 'permission-denied' ? ' — проверьте правила Firestore (⚙️).' : ''));
+    });
+  };
+}
+
+/* ---------- Gallery ---------- */
+var DEMO = { title: 'Кофейня «Пурга»', author: 'WebForge', desc: 'Демо-лендинг кофейни: покажите формат карточки галереи.', code: null, views: 0, downloads: 0, demo: true };
+$('#btnRefresh').onclick = loadProjects;
+$('#search').addEventListener('input', renderGrid);
+function loadProjects(){
+  var info = $('#projInfo'), grid = $('#grid');
+  if(!db){
+    if(cfg){
+      info.innerHTML = '<div class="info">⚠️ Firebase не загрузился. Проверьте интернет и обновите страницу.</div>';
+      projects = [DEMO]; renderGrid(); return;
     }
+    info.innerHTML = '<div class="info">Галерея живёт на бесплатной базе Firebase. <b>Подключите её один раз</b> — и здесь появятся проекты всех пользователей: с публикацией, просмотром, скачиванием и входом через Google. <button id="openSetup2" class="primary" style="margin-top:8px">⚙️ Подключить Firebase</button></div>';
+    if($('#openSetup2')) $('#openSetup2').onclick = openSetup;
+    projects = [DEMO];
+    renderGrid();
     return;
   }
-  const ql=q.toLowerCase();
-  for(const it of INTENTS){
-    if(it.k.some(k=>ql.includes(k))){
-      addMsg('bot','Собираю «'+it.name+'» — целиком, со стилями и логикой. Нажмите кнопку, и проект окажется в редакторе, а дальше правьте как хотите.','✨ Вставить в редактор',it.tpl);
-      return;
-    }
-  }
-  addMsg('bot','В офлайн-режиме я умею целиком собирать: «лендинг», «список дел», «калькулятор», «таймер», «галерею» и «игру». Назовите одно из этих слов — или подключите свой API кнопкой ⚙ для свободного творчества.');
-};
-
-/* ---------- галерея проектов ---------- */
-const REPO=''; // для кастомного домена впишите 'user/repo'
-let galleryCache=[];
-const BUILTIN=[{file:null,title:'Демо: Кофейня «Пурга»',author:'WebForge',desc:'Одностраничный лендинг: герой-блок, карточки меню, адаптив. Образец для index.json.',date:'встроен',builtIn:true,code:TPL.landing}];
-function detectRepo(){
-  if(REPO)return REPO;
-  if(location.hostname.endsWith('github.io')){
-    const parts=location.pathname.split('/').filter(Boolean);
-    if(parts.length)return location.hostname.split('.')[0]+'/'+parts[0];
-  }
-  return null;
-}
-function msg(html){$('#galleryMsg').innerHTML=html;$('#galleryMsg').classList.remove('hidden');}
-function clearMsg(){$('#galleryMsg').classList.add('hidden');}
-function card(item,openUrl){
-  const d=document.createElement('div');d.className='card';
-  d.innerHTML='<h4></h4><div class="meta"></div><div class="desc"></div><div class="row"><button class="primary open">▶ Открыть</button><button class="code">✏️ Код</button></div>';
-  d.querySelector('h4').textContent=item.title||item.file||'Без названия';
-  d.querySelector('.meta').textContent=(item.author?item.author+' · ':'')+(item.date||'');
-  d.querySelector('.desc').textContent=item.desc||'';
-  if(item.builtIn)d.insertAdjacentHTML('afterbegin','<span class="badge">демо</span>');
-  d.querySelector('.open').onclick=()=>{
-    if(openUrl)window.open(openUrl,'_blank');
-    else if(item.code)window.open(URL.createObjectURL(new Blob([item.code],{type:'text/html'})),'_blank');
-  };
-  d.querySelector('.code').onclick=async()=>{
-    let c=item.code||null;
-    if(!c&&openUrl){try{c=await(await fetch(openUrl)).text();}catch(e){}}
-    if(c){setCode(c);switchTab('editor');}
-  };
-  return d;
-}
-function renderGallery(items){
-  const grid=$('#galleryGrid');grid.innerHTML='';
-  const q=$('#galSearch').value.trim().toLowerCase();
-  const list=items.filter(it=>!q||((it.title||'')+(it.desc||'')+(it.author||'')).toLowerCase().includes(q));
-  clearMsg();
-  if(!list.length){msg('Ничего не найдено по запросу.');return;}
-  list.forEach(it=>{
-    const url=it.builtIn?null:(it.file?'projects/'+it.file:it.url);
-    grid.appendChild(card(it,url));
+  info.innerHTML = '<div class="info">Загружаю проекты...</div>';
+  db.collection('projects').orderBy('createdAt', 'desc').limit(100).get().then(function(q){
+    projects = [];
+    q.forEach(function(d){
+      var p = d.data(); p.id = d.id;
+      p.createdAt = p.createdAt && p.createdAt.toDate ? p.createdAt.toDate() : null;
+      projects.push(p);
+    });
+    info.innerHTML = '<div class="info">Найдено проектов: <b>' + projects.length + '</b>. Публикуйте свои через кнопку «🚀 Опубликовать».</div>';
+    renderGrid();
+  }).catch(function(err){
+    projects = [DEMO];
+    info.innerHTML = '<div class="info">⚠️ Не удалось загрузить базу: ' + esc(err.message) + '. Если ошибка permission-denied — вставьте правила из окна ⚙️ в Firestore Rules и подождите минуту.</div>';
+    renderGrid();
   });
 }
-async function loadGallery(){
-  if(location.protocol==='file:'){
-    $('#galleryGrid').innerHTML='';
-    BUILTIN.forEach(it=>$('#galleryGrid').appendChild(card(it,null)));
-    msg('Сейчас открыто как локальный файл — браузер не даёт читать папки с диска.<br>Выложите WebForge на GitHub Pages, и здесь появятся проекты всех пользователей:<br>каждый кладёт файл в папку <code>projects/</code> и добавляет строку в <code>projects/index.json</code>.<br>Пока показываю встроенное демо 👇');
-    return;
-  }
-  let items=null;
-  try{
-    const r=await fetch('projects/index.json',{cache:'no-store'});
-    if(r.ok){items=await r.json();if(!Array.isArray(items))items=null;}
-  }catch(e){}
-  if(!items){
-    const repo=detectRepo();
-    if(repo){
-      try{
-        const r=await fetch('https://api.github.com/repos/'+repo+'/contents/projects');
-        if(r.ok){
-          const files=await r.json();
-          const htmls=files.filter(f=>f.name.endsWith('.html')).slice(0,30);
-          items=[];
-          for(const f of htmls){
-            let title=f.name,desc='',author='';
-            try{const t=await(await fetch(f.download_url)).text();
-              const m=/<title>([^<]*)<\/title>/i.exec(t);
-              if(m)title=m[1];
-              const md=/<meta name="description" content="([^"]*)"/i.exec(t);
-              if(md)desc=md[1];
-              const ma=/<meta name="author" content="([^"]*)"/i.exec(t);
-              if(ma)author=ma[1];
-            }catch(e){}
-            items.push({file:f.name,title,desc,author,url:f.download_url,date:''});
+function renderGrid(){
+  var q = ($('#search').value || '').toLowerCase();
+  var grid = $('#grid'); grid.innerHTML = '';
+  var list = projects.filter(function(p){
+    return !q || ((p.title || '') + ' ' + (p.author || '') + ' ' + (p.desc || '')).toLowerCase().indexOf(q) !== -1;
+  });
+  if(list.length === 0){ grid.innerHTML = '<div class="info">Ничего не найдено. Возможно, вы — первый автор: опубликуйте проект!</div>'; return; }
+  list.forEach(function(p){
+    var card = document.createElement('div'); card.className = 'card';
+    var date = p.createdAt ? p.createdAt.toLocaleDateString('ru-RU') : '';
+    card.innerHTML =
+      '<h3>' + esc(p.title || 'Без названия') + '</h3>' +
+      '<div class="meta"><span>👤 ' + esc(p.author || 'Аноним') + '</span>' + (date ? '<span>📅 ' + date + '</span>' : '') +
+      '<span>👁 ' + (p.views || 0) + '</span><span>⬇ ' + (p.downloads || 0) + '</span></div>' +
+      '<div class="desc">' + esc(p.desc || '') + '</div>' +
+      '<div class="btns"></div>';
+    var btns = card.querySelector('.btns');
+    if(p.demo){
+      var b0 = document.createElement('button'); b0.textContent = '🛠 Собрать такой же'; b0.className = 'primary';
+      b0.onclick = function(){ CODE = DEFAULT_CODE; $('#code').value = CODE; render(); updatePreview(); onInput(); setTab('editor'); };
+      btns.appendChild(b0);
+    } else {
+      var b1 = document.createElement('button'); b1.textContent = '▶ Открыть'; b1.className = 'primary';
+      b1.onclick = function(){ openProject(p); };
+      var b2 = document.createElement('button'); b2.textContent = '⬇ Скачать';
+      b2.onclick = function(){
+        download(p.code, slug(p.title) + '.html');
+        if(p.id && db) db.collection('projects').doc(p.id).update({ downloads: firebase.firestore.FieldValue.increment(1) }).catch(function(){});
+      };
+      var b3 = document.createElement('button'); b3.textContent = '✏️ В редактор';
+      b3.onclick = function(){ CODE = p.code; $('#code').value = CODE; render(); updatePreview(); onInput(); setTab('editor'); };
+      btns.appendChild(b1); btns.appendChild(b2); btns.appendChild(b3);
+      if(user && p.uid === user.uid){
+        var b4 = document.createElement('button'); b4.textContent = '🗑'; b4.title = 'Удалить мой проект';
+        b4.onclick = function(){
+          if(confirm('Удалить проект «' + (p.title || '') + '» из галереи?')){
+            db.collection('projects').doc(p.id).delete().then(loadProjects).catch(function(e){ setStatus(e.message); });
           }
-        }
-      }catch(e){}
+        };
+        btns.appendChild(b4);
+      }
     }
-  }
-  if(items&&items.length){
-    galleryCache=items;
-    BUILTIN.forEach(b=>{if(!items.some(i=>i.title===b.title))items.unshift(b);});
-    renderGallery(items);
-  }else{
-    $('#galleryGrid').innerHTML='';
-    BUILTIN.forEach(it=>$('#galleryGrid').appendChild(card(it,null)));
-    msg('Проекты пользователей появятся здесь после того, как в репозитории появится папка <code>projects/</code> с файлами и <code>index.json</code> (или выставится Pages).<br>Пока — встроенное демо 👇');
+    grid.appendChild(card);
+  });
+}
+function openProject(p){
+  if(p.id && db) db.collection('projects').doc(p.id).update({ views: firebase.firestore.FieldValue.increment(1) }).catch(function(){});
+  openView(p.code, p.title || 'Проект', p);
+}
+function openView(code, title, p){
+  var m = $('#viewModal');
+  m.innerHTML =
+    '<div class="bar"><b style="flex:1">' + esc(title) + '</b>' +
+    (p ? '<button id="vmEdit">✏️ В редактор</button><button id="vmDl">⬇ Скачать</button>' : '') +
+    '<button id="vmClose">✕ Закрыть</button></div>' +
+    '<iframe sandbox="allow-scripts allow-forms allow-modals allow-popups" style="flex:1"></iframe>';
+  m.querySelector('iframe').srcdoc = code;
+  $('#viewOverlay').classList.add('show');
+  $('#vmClose').onclick = function(){ $('#viewOverlay').classList.remove('show'); };
+  if(p){
+    $('#vmEdit').onclick = function(){ CODE = p.code; $('#code').value = CODE; render(); updatePreview(); onInput(); $('#viewOverlay').classList.remove('show'); setTab('editor'); };
+    $('#vmDl').onclick = function(){ download(p.code, slug(p.title) + '.html'); };
   }
 }
-$('#galRefresh').onclick=loadGallery;
-$('#galSearch').oninput=()=>{if(galleryCache.length)renderGallery(galleryCache);else if($('#galleryGrid').childElementCount)loadGallery();};
 
-/* ---------- старт ---------- */
-let saved=null;
-try{saved=localStorage.getItem('webforge_code');}catch(e){}
-setCode(saved||DEFAULT);
-window.addEventListener('resize',render);
+/* ---------- Assistant ---------- */
+$('#btnAssistant').onclick = function(){ $('#assistantPanel').classList.add('show'); if(!$('#chat').children.length) botHello(); };
+$('#apClose').onclick = function(){ $('#assistantPanel').classList.remove('show'); };
+$('#apSettings').onclick = openSetup;
+$('#apSend').onclick = sendChat;
+$('#apInput').addEventListener('keydown', function(e){ if(e.key === 'Enter') sendChat(); });
+function botHello(){
+  addMsg('bot', 'Привет! Я соберу проект целиком — напишите, что нужно: «лендинг кофейни», «список дел», «калькулятор», «таймер», «галерея» или «игра».\n\nОфлайн-режим — безлимитный и бесплатный. Кнопка ⚙ подключит полноценный ИИ через ваш API.');
+}
+function addMsg(who, text){
+  var d = document.createElement('div');
+  d.className = 'msg ' + who;
+  d.textContent = text;
+  $('#chat').appendChild(d);
+  $('#chat').scrollTop = $('#chat').scrollHeight;
+  return d;
+}
+function sendChat(){
+  var t = $('#apInput').value.trim(); if(!t) return;
+  $('#apInput').value = '';
+  addMsg('user', t);
+  var api = JSON.parse(localStorage.getItem('wf_api') || 'null');
+  if(api){
+    var m = addMsg('bot', 'Думаю...');
+    fetch(api.url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + api.key },
+      body: JSON.stringify({ model: api.model, messages: [
+        { role: 'system', content: 'Ты — ассистент в HTML-редакторе WebForge. Отвечай кратко по-русски. Если пользователь просит сайт или проект — выдавай ОДИН готовый HTML-файл целиком внутри одного блока ```html ... ``` без лишних слов.' },
+        { role: 'user', content: t }
+      ], temperature: 0.7 })
+    }).then(function(r){ return r.json(); }).then(function(j){
+      var txt = j.choices && j.choices[0] && j.choices[0].message ? j.choices[0].message.content : 'Ошибка ответа API.';
+      m.textContent = txt.replace(/```html\n?|```/g, '').slice(0, 1500);
+      var mm = txt.match(/```html\n([\s\S]*?)```/) || txt.match(/```\n([\s\S]*?)```/);
+      if(mm){
+        var bb = document.createElement('button'); bb.textContent = '✅ Вставить в редактор'; bb.className = 'primary'; bb.style.marginTop = '6px';
+        bb.onclick = function(){ CODE = mm[1]; $('#code').value = CODE; render(); updatePreview(); onInput(); $('#assistantPanel').classList.remove('show'); };
+        m.appendChild(document.createElement('br')); m.appendChild(bb);
+      }
+    }).catch(function(e){ m.textContent = 'Ошибка API: ' + e.message; });
+    return;
+  }
+  setTimeout(function(){
+    var code = offlineTemplate(t);
+    if(code){
+      var m = addMsg('bot', 'Готово! Собрал проект по вашему запросу — вставьте его в редактор и правьте как хотите.');
+      var bb = document.createElement('button'); bb.textContent = '✅ Вставить в редактор'; bb.className = 'primary'; bb.style.marginTop = '6px';
+      bb.onclick = function(){ CODE = code; $('#code').value = CODE; render(); updatePreview(); onInput(); $('#assistantPanel').classList.remove('show'); };
+      m.appendChild(document.createElement('br')); m.appendChild(bb);
+    } else {
+      addMsg('bot', 'В офлайн-режиме я собираю по шаблонам: «лендинг», «список дел», «калькулятор», «таймер», «галерея», «игра». Для свободных запросов подключите API через ⚙ — это один раз и бесплатно на стороне провайдера.');
+    }
+  }, 300);
+}
+</script>
+
+<script>
+'use strict';
+/* ---------- Offline assistant templates ---------- */
+function T(lines){ return lines.join('\n'); }
+function tplLanding(){
+  return T([
+'<!DOCTYPE html>','<html lang="ru">','<head>','<meta charset="utf-8">','<title>Лендинг</title>','<style>',
+'body{margin:0;font-family:sans-serif;color:#1a1a2e}',
+'header{padding:60px 20px;text-align:center;background:linear-gradient(135deg,#667eea,#764ba2);color:#fff}',
+'header h1{font-size:40px;margin:0 0 10px}',
+'header p{opacity:.9}',
+'.btn{display:inline-block;margin-top:20px;padding:12px 28px;background:#fff;color:#4a3f9f;border-radius:30px;text-decoration:none;font-weight:700}',
+'.features{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:20px;padding:40px 20px;max-width:900px;margin:auto}',
+'.card{background:#f4f4fb;border-radius:14px;padding:22px}',
+'.card h3{margin:0 0 8px}',
+'footer{text-align:center;padding:30px;color:#888}',
+'</style>','</head>','<body>',
+'<header><h1>Название проекта</h1><p>Короткое и цепляющее описание</p><a class="btn" href="#features">Узнать больше</a></header>',
+'<section class="features" id="features">',
+'<div class="card"><h3>⚡ Быстро</h3>Первый пункт преимуществ.</div>',
+'<div class="card"><h3>🎯 Точно</h3>Второй пункт преимуществ.</div>',
+'<div class="card"><h3>💎 Качественно</h3>Третий пункт преимуществ.</div>',
+'</section>',
+'<footer>© 2026 Ваш бренд</footer>',
+'</body>','</html>']);
+}
+function tplTodo(){
+  return T([
+'<!DOCTYPE html>','<html lang="ru">','<head>','<meta charset="utf-8">','<title>Список дел</title>','<style>',
+'body{font-family:sans-serif;background:#f0f2f5;display:flex;justify-content:center;padding:40px 16px;margin:0}',
+'.app{background:#fff;border-radius:14px;box-shadow:0 8px 30px #0002;padding:24px;width:100%;max-width:420px}',
+'h1{font-size:22px}form{display:flex;gap:8px;margin:14px 0}input{flex:1;padding:10px;border:1px solid #ddd;border-radius:8px}',
+'button{padding:10px 16px;border:none;background:#238636;color:#fff;border-radius:8px;cursor:pointer}',
+'li{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #eee;list-style:none}',
+'.done span{text-decoration:line-through;color:#999}',
+'.del{background:#da3633;padding:4px 10px}',
+'</style>','</head>','<body>','<div class="app">','<h1>📝 Список дел</h1>',
+'<form id="f"><input id="t" placeholder="Новое дело..." required><button>Добавить</button></form>',
+'<ul id="list"></ul>','</div>','<script>',
+'var list=document.getElementById("list");',
+'function load(){list.innerHTML="";(JSON.parse(localStorage.getItem("todos")||"[]")).forEach(function(it,i){',
+'var li=document.createElement("li");li.className=it.d?"done":"";',
+'li.innerHTML="<span>"+it.t+"</span>";',
+'li.onclick=function(){var a=JSON.parse(localStorage.getItem("todos")||"[]");a[i].d=!a[i].d;localStorage.setItem("todos",JSON.stringify(a));load();};',
+'var b=document.createElement("button");b.className="del";b.textContent="✕";',
+'b.onclick=function(e){e.stopPropagation();var a=JSON.parse(localStorage.getItem("todos")||"[]");a.splice(i,1);localStorage.setItem("todos",JSON.stringify(a));load();};',
+'li.appendChild(b);list.appendChild(li);});}',
+'document.getElementById("f").onsubmit=function(e){e.preventDefault();',
+'var a=JSON.parse(localStorage.getItem("todos")||"[]");a.push({t:document.getElementById("t").value,d:false});',
+'localStorage.setItem("todos",JSON.stringify(a));document.getElementById("t").value="";load();};',
+'load();',
+'<\/script>','</body>','</html>']);
+}
+function tplCalc(){
+  return T([
+'<!DOCTYPE html>','<html lang="ru">','<head>','<meta charset="utf-8">','<title>Калькулятор</title>','<style>',
+'body{display:flex;justify-content:center;align-items:center;min-height:100vh;margin:0;background:#111;font-family:sans-serif}',
+'.c{background:#1e1e1e;padding:16px;border-radius:16px;width:260px}',
+'#s{height:60px;background:#000;border-radius:10px;color:#fff;font-size:28px;display:flex;align-items:center;justify-content:flex-end;padding:0 12px;margin-bottom:12px;overflow:hidden}',
+'.g{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}',
+'button{padding:16px 0;font-size:18px;border:none;border-radius:10px;background:#333;color:#fff;cursor:pointer}',
+'.op{background:#f6993f}.eq{background:#238636;grid-column:span 2}.clr{background:#da3633}',
+'</style>','</head>','<body>','<div class="c"><div id="s">0</div><div class="g">',
+'<button class="clr" onclick="C()">C</button><button class="op" onclick="A(\'(\')">(</button><button class="op" onclick="A(\')\')">)</button><button class="op" onclick="A(\'/\')">÷</button>',
+'<button onclick="A(\'7\')">7</button><button onclick="A(\'8\')">8</button><button onclick="A(\'9\')">9</button><button class="op" onclick="A(\'*\')">×</button>',
+'<button onclick="A(\'4\')">4</button><button onclick="A(\'5\')">5</button><button onclick="A(\'6\')">6</button><button class="op" onclick="A(\'-\')">−</button>',
+'<button onclick="A(\'1\')">1</button><button onclick="A(\'2\')">2</button><button onclick="A(\'3\')">3</button><button class="op" onclick="A(\'+\')">+</button>',
+'<button onclick="A(\'.\')">.</button><button onclick="A(\'0\')">0</button><button class="eq" onclick="Eq()">=</button>',
+'</div></div>','<script>',
+'var s=document.getElementById("s");',
+'function A(x){s.textContent=(s.textContent==="0"&&!"()+*-/.".includes(x))?x:s.textContent+x;}',
+'function C(){s.textContent="0";}',
+'function Eq(){try{s.textContent=String(Function("return ("+s.textContent+")")());}catch(e){s.textContent="Ошибка";}}',
+'<\/script>','</body>','</html>']);
+}
+function tplTimer(){
+  return T([
+'<!DOCTYPE html>','<html lang="ru">','<head>','<meta charset="utf-8">','<title>Таймер</title>','<style>',
+'body{display:flex;justify-content:center;align-items:center;min-height:100vh;margin:0;background:#0f172a;color:#fff;font-family:sans-serif;text-align:center}',
+'#d{font-size:72px;font-weight:700;margin:20px}',
+'button{padding:12px 22px;margin:4px;border:none;border-radius:10px;background:#238636;color:#fff;font-size:16px;cursor:pointer}',
+'#m{width:120px;padding:10px;border-radius:10px;border:none;font-size:16px}',
+'</style>','</head>','<body>','<div><h1>⏱ Таймер</h1>',
+'<div id="d">00:00</div>',
+'<input id="m" type="number" value="5" min="1"> <span>минут</span><br>',
+'<button onclick="St()">Старт</button><button onclick="Pa()">Пауза</button><button class="rs" onclick="Rs()" style="background:#da3633">Сброс</button>',
+'</div>','<script>',
+'var left=0,timer=null;',
+'function fmt(n){var m=Math.floor(n/60),s=n%60;return (m<10?"0":"")+m+":"+(s<10?"0":"")+s;}',
+'function Shw(){document.getElementById("d").textContent=fmt(left);}',
+'function St(){if(timer)return;left=left||document.getElementById("m").value*60;Shw();',
+'timer=setInterval(function(){left--;Shw();if(left<=0){clearInterval(timer);timer=null;document.title="⏰ Время!";alert("Время вышло!");}},1000);}',
+'function Pa(){clearInterval(timer);timer=null;}',
+'function Rs(){Pa();left=0;Shw();}',
+'<\/script>','</body>','</html>']);
+}
+function tplGallery(){
+  return T([
+'<!DOCTYPE html>','<html lang="ru">','<head>','<meta charset="utf-8">','<title>Галерея</title>','<style>',
+'body{margin:0;font-family:sans-serif;background:#111;color:#fff}',
+'h1{text-align:center;padding:24px}',
+'.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;padding:0 20px 40px}',
+'img{width:100%;height:200px;object-fit:cover;border-radius:12px;cursor:pointer;transition:transform .2s}',
+'img:hover{transform:scale(1.04)}',
+'#lb{position:fixed;inset:0;background:#000e;display:none;align-items:center;justify-content:center;cursor:zoom-out}',
+'#lb img{width:auto;height:auto;max-width:90vw;max-height:90vh;border-radius:8px}',
+'</style>','</head>','<body>','<h1>🖼 Галерея</h1>','<div class="g" id="g"></div>',
+'<div id="lb"><img id="lbi" alt=""></div>','<script>',
+'var g=document.getElementById("g");',
+'for(var i=1;i<=12;i++){var im=document.createElement("img");',
+'im.src="https://picsum.photos/seed/wf"+i+"/400/300";',
+'im.onclick=function(){document.getElementById("lbi").src=this.src.replace("/400/300","/1200/900");document.getElementById("lb").style.display="flex";};',
+'g.appendChild(im);}',
+'document.getElementById("lb").onclick=function(){this.style.display="none";};',
+'<\/script>','</body>','</html>']);
+}
+function tplGame(){
+  return T([
+'<!DOCTYPE html>','<html lang="ru">','<head>','<meta charset="utf-8">','<title>Змейка</title>','<style>',
+'body{margin:0;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;background:#111;color:#fff;font-family:sans-serif}',
+'canvas{background:#1a1a2e;border-radius:8px;margin:12px}',
+'#sc{font-size:20px}',
+'</style>','</head>','<body>','<h1>🐍 Змейка</h1><div id="sc">Счёт: 0</div>',
+'<canvas id="cv" width="400" height="400"></canvas>',
+'<p>Управление: стрелки или WASD</p>','<script>',
+'var cv=document.getElementById("cv"),cx=cv.getContext("2d");',
+'var gs=20,W=20,H=20,snake,dir,food,score,dead;',
+'function reset(){snake=[{x:10,y:10}];dir={x:1,y:0};score=0;dead=false;food=nf();dr();}',
+'function nf(){while(true){var f={x:Math.floor(Math.random()*W),y:Math.floor(Math.random()*H)};',
+'var ok=true;snake.forEach(function(s){if(s.x===f.x&&s.y===f.y)ok=false;});if(ok)return f;}}',
+'function dr(){cx.fillStyle="#1a1a2e";cx.fillRect(0,0,400,400);',
+'cx.fillStyle="#ff4757";cx.fillRect(food.x*gs,food.y*gs,gs-2,gs-2);',
+'cx.fillStyle="#7bed9f";snake.forEach(function(s){cx.fillRect(s.x*gs,s.y*gs,gs-2,gs-2);});',
+'document.getElementById("sc").textContent="Счёт: "+score;}',
+'document.addEventListener("keydown",function(e){',
+'var k=e.key;if((k==="ArrowUp"||k==="w")&&dir.y!==1)dir={x:0,y:-1};',
+'if((k==="ArrowDown"||k==="s")&&dir.y!==-1)dir={x:0,y:1};',
+'if((k==="ArrowLeft"||k==="a")&&dir.x!==1)dir={x:-1,y:0};',
+'if((k==="ArrowRight"||k==="d")&&dir.x!==-1)dir={x:1,y:0};});',
+'setInterval(function(){if(dead)return;',
+'var h={x:snake[0].x+dir.x,y:snake[0].y+dir.y};',
+'if(h.x<0||h.y<0||h.x>=W||h.y>=H){dead=true;alert("Игра окончена! Счёт: "+score);reset();return;}',
+'snake.forEach(function(s){if(s.x===h.x&&s.y===h.y){dead=true;alert("Игра окончена! Счёт: "+score);reset();}});',
+'if(dead)return;',
+'snake.unshift(h);',
+'if(h.x===food.x&&h.y===food.y){score+=10;food=nf();}else snake.pop();dr();},120);',
+'reset();',
+'<\/script>','</body>','</html>']);
+}
+function offlineTemplate(q){
+  var t = q.toLowerCase();
+  if(/лендинг|landing|сайт.*(визитк|компан|бренд)|promo/.test(t)) return tplLanding();
+  if(/список|todo|дел|задач/.test(t)) return tplTodo();
+  if(/калькулятор|calc/.test(t)) return tplCalc();
+  if(/таймер|timer|обратн.*отсч/.test(t)) return tplTimer();
+  if(/галере|gallery|фото|картин/.test(t)) return tplGallery();
+  if(/игр|game|змейк|snake/.test(t)) return tplGame();
+  return null;
+}
+
+/* ---------- API settings ---------- */
+function openApiSetup(){
+  var api = JSON.parse(localStorage.getItem('wf_api') || 'null');
+  var m = $('#setupModal');
+  m.innerHTML =
+    '<h3>🤖 Настройки ИИ-ассистента</h3>' +
+    '<p style="font-size:13px;line-height:1.6">По умолчанию работает офлайн-режим: безлимитный, бесплатный, но по шаблонам. Для свободных запросов подключите любой OpenAI-совместимый API (например, OpenRouter, Groq или собственный прокси — у многих есть бесплатный тариф).</p>' +
+    '<label>Адрес (URL конечной точки chat/completions)</label><input id="apiUrl" value="' + (api ? esc(api.url) : 'https://openrouter.ai/api/v1/chat/completions') + '">' +
+    '<label>Ключ API</label><input id="apiKey" type="password" value="' + (api ? esc(api.key) : '') + '">' +
+    '<label>Модель</label><input id="apiModel" value="' + (api ? esc(api.model) : 'openai/gpt-4o-mini') + '">' +
+    '<div class="row"><button id="saveApi" class="primary">Сохранить</button>' +
+    (api ? '<button id="delApi" class="danger">Вернуться в офлайн-режим</button>' : '') +
+    '<button id="closeApi">Закрыть</button></div>' +
+    '<p class="note">Ключ хранится только в вашем браузере и отправляется напрямую выбранному провайдеру.</p>';
+  $('#setupOverlay').classList.add('show');
+  $('#saveApi').onclick = function(){
+    var u = $('#apiUrl').value.trim(), k = $('#apiKey').value.trim(), mo = $('#apiModel').value.trim();
+    if(!u || !k || !mo){ setStatus('Заполните все три поля.'); return; }
+    localStorage.setItem('wf_api', JSON.stringify({ url: u, key: k, model: mo }));
+    $('#setupOverlay').classList.remove('show');
+    setStatus('API подключён — ассистент теперь в полноценном режиме.');
+  };
+  if(api) $('#delApi').onclick = function(){ localStorage.removeItem('wf_api'); location.reload(); };
+  $('#closeApi').onclick = function(){ $('#setupOverlay').classList.remove('show'); };
+}
+$('#apSettings').onclick = openApiSetup;
+
+/* ---------- Init ---------- */
+['publishOverlay','setupOverlay','viewOverlay'].forEach(function(id){
+  document.getElementById(id).addEventListener('mousedown', function(e){
+    if(e.target === this) this.classList.remove('show');
+  });
+});
+
+(function(){
+  $('#code').value = CODE;
+  render();
+  updatePreview();
+  var ok = initFirebase();
+  renderUser();
+  if(ok){
+    setStatus('Firebase подключён: вход через Google и общая галерея активны.');
+  } else if(!cfg){
+    setStatus('Галерея и вход отключены — нажмите «🌍 Проекты» или «🚀 Опубликовать», чтобы подключить бесплатно.');
+  }
+})();
 </script>
 </body>
 </html>
